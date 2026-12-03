@@ -23,6 +23,8 @@ function SiteMark() {
       <span className="brandak-mark-brick" />
       <span className="brandak-mark-brick" />
       <span className="brandak-mark-brick" />
+      <span className="brandak-mark-brick" />
+      <span className="brandak-mark-brick" />
       <span className="brandak-mark-ball" />
     </span>
   );
@@ -97,8 +99,8 @@ export default function TargetSite({ playing, onPlay, language, theme, onLanguag
   return (
     <div className="site-content brandak-site" lang={language} dir={language === 'ar' ? 'rtl' : 'ltr'} data-theme={theme}>
       {!playing && <nav className="brandak-nav" id="site-nav" aria-label={copy.heroEyebrow}>
-        <a className="brandak-wordmark" href="#top" aria-label="casse-site">
-          <SiteMark /><span>casse-site</span>
+        <a className="brandak-wordmark" href="#top" aria-label="GameStore">
+          <SiteMark /><span>GameStore</span>
         </a>
         <div className="brandak-navlinks">
           <a href="#cards">{copy.navTargets}</a>
@@ -183,11 +185,11 @@ export default function TargetSite({ playing, onPlay, language, theme, onLanguag
           </div>
           <div className="brandak-story-seal" {...breakable('normal', 200)}>
             <span className="brandak-seal-ring">PC · PS5 · XBOX · SWITCH</span>
-            <span className="brandak-seal-center">C</span>
+            <span className="brandak-seal-center">G</span>
           </div>
         </section>
 
-        <section className="brandak-share-section wrap" id="share" data-stage="3" data-breakable-shell {...breakable('normal', 200)}>
+        <section className="brandak-share-section wrap" id="share" data-stage="2" data-breakable-shell {...breakable('normal', 200)}>
           <div className="brandak-share-copy">
             <div className="brandak-kicker" {...breakable('normal', 80)}>{copy.demo}</div>
             <h2 {...breakable('normal', 160)}>{copy.shareTitle}</h2>
@@ -223,8 +225,8 @@ export default function TargetSite({ playing, onPlay, language, theme, onLanguag
         <button className="result-close" onClick={() => dialog.current?.close()}>{copy.close}</button>
       </dialog>
 
-      <footer className="brandak-footer wrap" data-stage="3" {...breakable('normal', 100)}>
-        <a className="brandak-wordmark" href="#top"><SiteMark /><span>casse-site</span></a>
+      <footer className="brandak-footer wrap" data-stage="2" {...breakable('normal', 100)}>
+        <a className="brandak-wordmark" href="#top"><SiteMark /><span>GameStore</span></a>
         <span>{copy.footer}</span>
       </footer>
     </div>

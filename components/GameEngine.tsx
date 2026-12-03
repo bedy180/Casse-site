@@ -4,7 +4,7 @@ import { flushSync } from 'react-dom';
 import { brandakCopy, gameCopy, getMessages, type Language, type Theme } from '@/lib/i18n';
 import LanguageSelect from './LanguageSelect';
 import { setMuted, tone } from './sound';
-import { BattleFx } from './fx';
+import { ArenaFx } from './fx';
 
 export type Mode = 'idle' | 'setup' | 'playing' | 'paused' | 'won' | 'over';
 type Kind = 'normal' | 'multiball' | 'laser' | 'boss';
@@ -14,9 +14,10 @@ type Brick = {
   ox: number; oy: number; mvx: number; mvy: number; rot: number; fear: number; alert: boolean; on: boolean; wakeAt: number; seed: number; side: number; mass: number; bw: number; bh: number;
 };
 type Ball = { x: number; y: number; vx: number; vy: number; r: number; trail: { x: number; y: number }[] };
-// fire: drawn as an additive glowing dot instead of a square chip · grav overrides the default gravity (negative rises)
-type Particle = { x: number; y: number; vx: number; vy: number; life: number; max: number; color: string; size: number; fire?: boolean; grav?: number };
-type Intro = { t: number; fall: number; end: number; x: number; y: number; sx: number; sy: number; mx: number; my: number; hit: boolean };
+// glow: drawn as an additive light dot instead of a square chip · grav overrides the default gravity (negative rises)
+type Particle = { x: number; y: number; vx: number; vy: number; life: number; max: number; color: string; size: number; glow?: boolean; grav?: number };
+// Pairing intro: t ms since start · x/y the controller on screen (the wave's origin) · waved once the light wave has left it.
+type Intro = { t: number; x: number; y: number; waved: boolean };
 type Ring = { x: number; y: number; life: number; max: number; r: number; hot: boolean };
 type Popup = { x: number; y: number; text: string; life: number; hot: boolean };
 type Drop = { x: number; y: number; kind: 0 | 1 | 2 };
@@ -30,12 +31,15 @@ const LEVELS = [
   { speed: 1.65, paddle: 0.6 },
 ];
 const LIFE_OPTIONS = [1, 3, 5];
-// A run is always dark: the arena palette before the meteor lands, the battlefield palette after.
+// A run is always dark: the site's palette while the controller pairs, the neon arena's once the wave has passed.
 const COLORS = {
   dark: { normal: '#3ee6d3', multiball: '#ff9979', laser: '#ff6fae', boss: '#ffd166', ball: '#fff4ec', glow: '#ff9979', paddleA: '#3ee6d3', paddleB: '#8ff5e8', text: '#ffffff' },
-  war: { normal: '#ff8a3d', multiball: '#ffd166', laser: '#ff4d6d', boss: '#ffe08a', ball: '#fff1d6', glow: '#ff6a2b', paddleA: '#ff6a2b', paddleB: '#ffc46b', text: '#fff4ea' },
+  arena: { normal: '#3ee6d3', multiball: '#a78bfa', laser: '#f472d0', boss: '#ffd166', ball: '#f2fffd', glow: '#3ee6d3', paddleA: '#3ee6d3', paddleB: '#a78bfa', text: '#ffffff' },
 };
-const FIRE = ['#fff1d6', '#ffd166', '#ff9a3d', '#ff6a2b', '#ff3b2f'];
+const GLOW = ['#3ee6d3', '#7cf3e6', '#a78bfa', '#e0fbff'];
+// Pairing timeline (ms): the controller blinks and connects, the light wave leaves it at WAVE_AT and
+// crosses the screen in WAVE_MS, the stage banner comes at INTRO_END.
+const WAVE_AT = 900, WAVE_MS = 1100, INTRO_END = 2300;
 const pick = <T,>(list: T[]) => list[Math.floor(Math.random() * list.length)];
 const DROP_COLORS = ['#ff9979', '#3ee6d3', '#ff6fae'];
 const PADDLE_BOTTOM = 58, PADDLE_H = 12;
@@ -45,10 +49,10 @@ const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v
 const formatTime = (ms: number) => { const s = Math.floor(ms / 1000); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
 const store = { get: (k: string) => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k: string, v: string) => { try { localStorage.setItem(k, v); } catch { /* storage is optional */ } } };
 
-// Resolution of the soft FX canvas relative to CSS pixels (smoke and fire are blurry, so half is invisible).
+// Resolution of the soft FX canvas relative to CSS pixels (glows are blurry, so half is invisible).
 const SOFT = .5;
 // How "alive" the page is. Tier = stage + difficulty offset, so every run escalates:
-// Chill 0-0-1-2, Normal 0-1-2-3, Chaos 1-2-3-4.
+// Chill 0-0-2, Normal 0-1-3, Chaos 1-2-4 (three stages; the finale jumps a tier so each difficulty still peaks high).
 // float: idle levitation · reach: px at which a brick senses the ball · push: dodge force
 // max: furthest dodge (px) · look: frames of anticipation · smart: how much it sidesteps the ball's path
 const TIERS = [
@@ -58,8 +62,20 @@ const TIERS = [
   { float: 1.2, reach: 145, push: 3.1, max: 68, look: 12, smart: .85 },
   { float: 1.35, reach: 170, push: 3.9, max: 86, look: 16, smart: 1 },
 ];
-const tierFor = (stage: number, level: number) => clamp(stage + level - 1, 0, TIERS.length - 1);
+const tierFor = (stage: number, level: number) => clamp(stage + level - 1 + (stage >= 2 ? 1 : 0), 0, TIERS.length - 1);
 const SPRING = 'cubic-bezier(.3,1.45,.5,1)';
+
+// Where the hero controller sits on screen (the pairing's origin); the screen centre when it isn't visible.
+const padPoint = (w: number, h: number) => {
+  const el = document.querySelector<HTMLElement>('.brandak-hero-pad');
+  const r = el && el.dataset.destroyed !== 'true' ? el.getBoundingClientRect() : null;
+  return r && r.width && r.bottom > 40 && r.top < h - 40 ? { x: r.left + r.width / 2, y: r.top + r.height * .48 } : { x: w / 2, y: h * .45 };
+};
+// The pairing veil (.cs-dim) and the arena reveal are centred on these.
+const spotlight = (x: number, y: number) => {
+  const st = document.documentElement.style;
+  st.setProperty('--cs-ox', `${Math.round(x)}px`); st.setProperty('--cs-oy', `${Math.round(y)}px`);
+};
 
 const clearMotion = (el: HTMLElement) => {
   el.style.removeProperty('translate'); el.style.removeProperty('rotate'); el.style.removeProperty('scale');
@@ -88,22 +104,22 @@ export default function GameEngine({ mode, setMode, language, theme, onLanguage,
   const t = getMessages(language), c = gameCopy[language], brandak = brandakCopy[language];
   const canvasRef = useRef<HTMLCanvasElement>(null), softRef = useRef<HTMLCanvasElement>(null), hudRef = useRef<HTMLElement>(null);
   const modeRef = useRef(mode); modeRef.current = mode;
-  const flashRef = useRef<HTMLDivElement>(null);
   const [settings, setSettings] = useState<Settings>(defaultSettings);
   const [hud, setHud] = useState({ score: 0, lives: 3, combo: 0, stage: 0, progress: 0 });
-  const [stageCount, setStageCount] = useState(4);
+  const [stageCount, setStageCount] = useState(3);
   const [banner, setBanner] = useState<{ id: number; kicker?: string; title: string; sub?: string; hint?: boolean; tier?: number } | null>(null);
   const [results, setResults] = useState<Results | null>(null);
   const [copied, setCopied] = useState(false);
   const [canLaunch, setCanLaunch] = useState(false);
+  const [paired, setPaired] = useState(0); // id of the "Player 1 connected" toast, 0 when hidden
   // All per-frame state lives in one mutable object so the loop never waits on React.
   const [g] = useState(() => ({
     bricks: [] as Brick[], balls: [] as Ball[], parts: [] as Particle[], pops: [] as Popup[], drops: [] as Drop[], shots: [] as { x: number; y: number }[],
     paddle: { x: 0, target: 0, w: 120, wide: 0, laser: 0, shotCd: 0 }, keys: { left: false, right: false },
-    stage: 0, stageCount: 4, phase: 'serve' as 'intro' | 'serve' | 'live' | 'outro' | 'done', serveLeft: 0, launchReady: false, camSettled: false,
+    stage: 0, stageCount: 3, phase: 'serve' as 'intro' | 'serve' | 'live' | 'outro' | 'done', serveLeft: 0, launchReady: false, camSettled: false,
     stageTotal: 1, agitation: 0, pressure: 0, tier: 0, floatT: 0, awakeStage: -1, rings: [] as Ring[],
-    // Battlefield: the meteor intro, the post-impact blast that flings bricks, and the canvas FX (explosion + war ambience).
-    war: false, intro: null as Intro | null, blast: 0, fx: new BattleFx(),
+    // Neon arena: the pairing intro and the canvas FX (light wave + ambient motes).
+    arena: false, intro: null as Intro | null, fx: new ArenaFx(),
     score: 0, lives: 3, combo: 0, bestCombo: 0, time: 0, destroyed: 0, total: 1,
     w: 0, h: 0, s: 1, ceil: 80, cam: 0, reduced: false, settings: defaultSettings,
     shakeAnim: null as Animation | null,
@@ -169,8 +185,8 @@ export default function GameEngine({ mode, setMode, language, theme, onLanguage,
   }, [g]);
 
   const launch = useCallback(() => {
-    // A click during the meteor's fall skips straight to the impact.
-    if (g.phase === 'intro' && g.intro && !g.intro.hit) { g.intro.t = Math.max(g.intro.t, g.intro.fall - 90); return; }
+    // A click during the pairing skips to the wave, a second one straight to the serve.
+    if (g.phase === 'intro' && g.intro) { const it = g.intro; it.t = Math.max(it.t, it.waved ? INTRO_END : WAVE_AT); return; }
     if (g.phase !== 'serve' || !g.launchReady || modeRef.current !== 'playing') return;
     g.phase = 'live'; setBanner(null); setCanLaunch(false);
     const a = (Math.random() - .5) * .6, sp = speed();
@@ -182,10 +198,10 @@ export default function GameEngine({ mode, setMode, language, theme, onLanguage,
     setStageAttr(stage);
   }, [g]);
 
-  // The battlefield skin lives on <html> so the site's CSS can restyle itself (see game.css).
-  const setWar = useCallback((on: boolean) => {
-    g.war = on;
-    document.documentElement.classList.toggle('cs-war', on);
+  // The arena skin lives on <html> so the site's CSS can restyle itself (see game.css).
+  const setArena = useCallback((on: boolean) => {
+    g.arena = on;
+    document.documentElement.classList.toggle('cs-arena', on);
     document.documentElement.classList.remove('cs-intro');
   }, [g]);
 
@@ -195,19 +211,23 @@ export default function GameEngine({ mode, setMode, language, theme, onLanguage,
     g.settings = settings;
     // Playing mounts the full catalog, including products hidden by a shop filter.
     flushSync(() => setMode('playing'));
-    setWar(false); resetBricks(); scan(); resize(); g.fx.reset();
-    Object.assign(g, { score: 0, lives: g.settings.lives, combo: 0, bestCombo: 0, time: 0, parts: [], pops: [], rings: [], floatT: 0, awakeStage: -1, blast: 0, intro: null, reduced: matchMedia('(prefers-reduced-motion: reduce)').matches, cam: scrollY });
+    setArena(false); resetBricks(); scan(); resize(); g.fx.reset();
+    Object.assign(g, { score: 0, lives: g.settings.lives, combo: 0, bestCombo: 0, time: 0, parts: [], pops: [], rings: [], floatT: 0, awakeStage: -1, intro: null, reduced: matchMedia('(prefers-reduced-motion: reduce)').matches, cam: scrollY });
     g.paddle = { x: innerWidth / 2, target: innerWidth / 2, w: paddleBase(), wide: 0, laser: 0, shotCd: 0 };
     enterStage(Math.min(...g.bricks.map(b => b.stage)));
     sync(); setResults(null); setCopied(false);
-    if (g.reduced) { setWar(true); serve(600); stageBanner(); return; }
-    // Meteor intro: the page darkens, a fireball falls from the top corner, then the impact (see the loop).
-    const x = g.w / 2, y = g.h * .46, fromLeft = language === 'ar'; // falls from the reading-start corner
-    g.intro = { t: 0, fall: 1300, end: 2900, x, y, sx: fromLeft ? -50 * g.s : g.w + 50 * g.s, sy: -70 * g.s, mx: 0, my: 0, hit: false };
+    setPaired(Date.now());
+    if (g.reduced) { setArena(true); serve(600); stageBanner(); return; }
+    // Pairing intro: a spotlight falls on the hero controller, which spins up and blinks like a pad being
+    // paired; once connected a wave of light leaves it and wakes the page on its way (see the loop).
+    const { x, y } = padPoint(g.w, g.h);
+    spotlight(x, y);
+    g.intro = { t: 0, x, y, waved: false };
     g.phase = 'intro'; g.balls = []; g.drops = []; g.shots = []; setCanLaunch(false); setBanner(null);
     document.documentElement.classList.add('cs-intro');
-    tone('whoosh');
-  }, [g, settings, language, resetBricks, scan, resize, enterStage, serve, sync, setMode, setWar, stageBanner]);
+    window.dispatchEvent(new CustomEvent('cs:pair')); // the 3D controller reacts (padScene.ts)
+    tone('pair');
+  }, [g, settings, resetBricks, scan, resize, enterStage, serve, sync, setMode, setArena, stageBanner]);
 
   const finish = useCallback((won: boolean) => {
     const best = Number(store.get('casse-best') || 0), record = g.score > best;
@@ -223,8 +243,8 @@ export default function GameEngine({ mode, setMode, language, theme, onLanguage,
     g.balls = []; g.parts = []; g.drops = []; g.rings = []; g.intro = null; g.fx.reset(); g.phase = 'done'; setBanner(null); setStageAttr(null);
     canvasRef.current?.getContext('2d')?.clearRect(0, 0, g.w, g.h);
     softRef.current?.getContext('2d')?.clearRect(0, 0, g.w, g.h);
-    setWar(false); resetBricks(); setMode('idle');
-  }, [g, resetBricks, setMode, setWar]);
+    setArena(false); resetBricks(); setMode('idle');
+  }, [g, resetBricks, setMode, setArena]);
 
   // Main loop: runs only while playing; everything it touches is in `g`.
   useEffect(() => {
@@ -233,74 +253,47 @@ export default function GameEngine({ mode, setMode, language, theme, onLanguage,
     const sctx = softRef.current?.getContext('2d');
     const site = document.querySelector<HTMLElement>('.site-content');
     let raf = 0, last = performance.now();
-    const pal = () => g.war ? COLORS.war : COLORS.dark;
+    const pal = () => g.arena ? COLORS.arena : COLORS.dark;
 
     const shake = (power: number) => {
       if (g.reduced || !site || (g.shakeAnim && g.shakeAnim.playState === 'running')) return;
       g.shakeAnim = site.animate([0, 1, 2, 3, 4].map(i => ({ translate: i === 4 ? '0 0' : `${(Math.random() - .5) * power}px ${(Math.random() - .5) * power}px` })), { duration: 180 + power * 8, easing: 'linear' });
     };
-    // ---- Meteor intro: the page darkens, a meteor falls (no warning, no target) -> impact -> battlefield ----
-    const quake = (el: Element | null | undefined, power: number, steps: number, duration: number, spin = 0) => el?.animate(Array.from({ length: steps }, (_, i) => {
-      const k = 1 - i / (steps - 1), p = power * k * k;
-      return i === steps - 1 ? { translate: '0 0', rotate: '0deg' } : { translate: `${(Math.random() - .5) * p}px ${(Math.random() - .5) * p}px`, rotate: `${(Math.random() - .5) * spin * k}deg` };
-    }), { duration, easing: 'linear' });
-    const boom = (it: Intro) => {
-      it.hit = true; tone('impact'); setWar(true);
-      const { x, y } = it;
-      const fl = flashRef.current;
-      if (fl) {
-        fl.style.setProperty('--x', `${x}px`); fl.style.setProperty('--y', `${y}px`);
-        fl.animate([{ opacity: 0 }, { opacity: 1, offset: .05 }, { opacity: .7, offset: .16 }, { opacity: .25, offset: .45 }, { opacity: 0 }], { duration: 1500, easing: 'ease-out' });
-      }
-      if (site) {
-        // Quake + a "punch": the page jolts toward you, then settles (the flash overlay does the overexposure).
-        g.shakeAnim?.cancel();
-        g.shakeAnim = quake(site, 60, 18, 1300, 1.6) ?? null;
-        const r = site.getBoundingClientRect();
-        site.style.transformOrigin = `${x - r.left}px ${y - r.top}px`;
-        site.animate([{ scale: '1' }, { scale: '1.06', offset: .07 }, { scale: '.985', offset: .3 }, { scale: '1.005', offset: .6 }, { scale: '1' }], { duration: 1400, easing: 'cubic-bezier(.2,.8,.3,1)' });
-      }
-      quake(hudRef.current, 18, 10, 700);
-      g.fx.explode(x, y, g.w, g.h, g.s);
-      // The shock wave sweeps through the WHOLE site: every element it reaches is thrown back, then springs home.
-      const stageBricks = new Set(g.bricks.filter(b => b.alive && b.stage === g.stage).map(b => b.el));
-      const moving: HTMLElement[] = [];
-      for (const el of Array.from(document.querySelectorAll<HTMLElement>('.brandak-site :is([data-breakable="true"], .brandak-orbit)'))) {
-        if (stageBricks.has(el) || moving.some(o => o.contains(el))) continue; // live bricks get the physics blast below
+    // ---- Pairing intro: controller connects -> a wave of light rolls out of it -> the arena ----
+    const wave = (it: Intro) => {
+      it.waved = true; tone('wave');
+      const { x, y } = it, reach = Math.max(Math.hypot(x, y), Math.hypot(g.w - x, y), Math.hypot(x, g.h - y), Math.hypot(g.w - x, g.h - y));
+      document.documentElement.style.setProperty('--cs-reach', `${Math.ceil(reach + 40)}px`); // the arena floor opens with the ring (game.css)
+      setArena(true);
+      const speed = reach / WAVE_MS; // px per ms: the ring, the lights and the lift-off share one clock
+      g.fx.wave(x, y, reach, WAVE_MS / (1000 / 60));
+      const live = new Set(g.bricks.filter(b => b.alive && b.stage === g.stage).map(b => b.el));
+      // Each visible element lights up with a neon outline the moment the ring touches it;
+      // the ones that won't be in play yet just bob as it passes.
+      for (const el of Array.from(document.querySelectorAll<HTMLElement>('.brandak-site [data-breakable="true"]'))) {
+        if (el.closest('.brandak-hero-pad') || el.querySelector('[data-breakable="true"]')) continue; // the source, and wrappers of other bricks
         const r = el.getBoundingClientRect();
-        if (!r.width || r.bottom < 0 || r.top > g.h) continue; // off-screen: nobody would see it, skip the GPU work
-        const dx = r.left + r.width / 2 - x, dy = r.top + r.height / 2 - y, d = Math.hypot(dx, dy) || 1, ux = dx / d, uy = dy / d;
-        const m = clamp(Math.sqrt(r.width * r.height) / 110, 1, 5), push = clamp(320 - d * .3, 40, 230) * g.s / Math.sqrt(m), rot = (Math.random() - .5) * 26 / m;
-        const ease = 'cubic-bezier(.2,.8,.3,1)';
+        if (!r.width || r.bottom < 0 || r.top > g.h) continue; // off-screen: nobody would see it
+        const delay = Math.hypot(clamp(x, r.left, r.right) - x, clamp(y, r.top, r.bottom) - y) / speed;
         el.animate([
-          { translate: '0px 0px', rotate: '0deg', easing: ease },
-          { translate: `${ux * push}px ${uy * push - push * .35}px`, rotate: `${rot}deg`, offset: .16, easing: ease },
-          { translate: `${-ux * push * .22}px ${-uy * push * .18}px`, rotate: `${-rot * .45}deg`, offset: .48, easing: ease },
-          { translate: `${ux * push * .07}px ${uy * push * .05}px`, rotate: `${rot * .15}deg`, offset: .74, easing: ease },
-          { translate: '0px 0px', rotate: '0deg' },
-        ], { duration: 1800, delay: d / 2.4 });
-        moving.push(el);
+          { outline: '1.5px solid rgba(230,255,251,0)', outlineOffset: '1px' },
+          { outline: '1.5px solid rgba(230,255,251,.95)', outlineOffset: '5px', boxShadow: '0 0 26px rgba(62,230,211,.42)', offset: .16 },
+          { outline: '1.5px solid rgba(167,139,250,0)', outlineOffset: '13px' },
+        ], { duration: 950, delay, easing: 'cubic-bezier(.2,.7,.3,1)' });
+        if (!live.has(el)) el.animate([{ translate: '0 -7px', scale: '1.025', offset: .28 }], { duration: 950, delay, easing: 'cubic-bezier(.3,.7,.4,1)' });
       }
-      // The live stage's bricks are flung by the physics, spinning, and wake (start floating) as the wave reaches them.
-      g.awakeStage = g.stage; g.blast = 1;
-      for (const b of g.bricks) if (b.alive && b.stage === g.stage) {
-        const dx = b.x + b.w / 2 - x, dy = b.y + b.h / 2 - y, d = Math.hypot(dx, dy) || 1, root = Math.sqrt(b.mass);
-        const v = clamp(25 - d / 26, 8, 23) * g.s / root;
-        b.mvx += dx / d * v; b.mvy += dy / d * v - 3 * g.s / root;
-        b.wakeAt = g.floatT + d * .1;
-      }
+      // The stage in play lifts off gently as the light reaches each brick.
+      g.awakeStage = g.stage;
+      for (const b of g.bricks) if (b.alive && b.stage === g.stage)
+        b.wakeAt = g.floatT + Math.hypot(clamp(x, b.x, b.x + b.w) - x, clamp(y, b.y, b.y + b.h) - y) / speed + 80;
     };
-    const intro = (dt: number, f: number) => {
+    const intro = (dt: number) => {
       const it = g.intro; if (!it) return;
       it.t += dt;
-      const k = clamp(it.t / it.fall, 0, 1), e = Math.pow(k, 1.7); // accelerating fall
-      it.mx = it.sx + (it.x - it.sx) * e; it.my = it.sy + (it.y - it.sy) * e;
-      if (!it.hit) {
-        const dx = it.x - it.sx, dy = it.y - it.sy, dl = Math.hypot(dx, dy);
-        g.fx.trail(it.mx, it.my, dx / dl, dy / dl, k, g.s, f);
-        if (k > .45) shake((k - .45) * 22); // the ground starts to rumble as it approaches
-        if (k >= 1) boom(it);
-      } else if (it.t >= it.end) { g.intro = null; serve(300); stageBanner(); }
+      if (!it.waved) { // follow the controller while the camera settles
+        const p = padPoint(g.w, g.h); it.x = p.x; it.y = p.y; spotlight(p.x, p.y);
+        if (it.t >= WAVE_AT) wave(it);
+      } else if (it.t >= INTRO_END) { g.intro = null; serve(300); stageBanner(); }
     };
 
     const burst = (b: Brick, x: number, y: number, n: number) => {
@@ -352,8 +345,6 @@ export default function GameEngine({ mode, setMode, language, theme, onLanguage,
         g.rings.push({ x: ox, y: oy, life: 0, max: 50, r: Math.hypot(g.w, g.h) * .7, hot: false });
       }
       const boost = 1 + g.pressure * .4 + g.agitation * .15, reach = T.reach * g.s * (1 + g.pressure * .25);
-      g.blast = Math.max(0, g.blast - dt / 1700);
-      const blast = g.blast * g.blast; // right after the impact bricks may fly far, then the leash tightens
       for (const b of g.bricks) {
         if (!b.alive || b.stage !== g.stage || now < b.wakeAt || b.children.some(o => o.alive)) continue;
         const root = Math.sqrt(b.mass), hx = b.x - b.ox, hy = b.y - b.oy;
@@ -397,7 +388,7 @@ export default function GameEngine({ mode, setMode, language, theme, onLanguage,
         b.mvy += (.055 * (ty - b.oy) - .2 * b.mvy + fy) * f;
         b.ox += b.mvx * f; b.oy += b.mvy * f;
         // Never flee further than the tier allows, nor so far that a centred shot can miss.
-        const lim = Math.max(Math.min((T.max * boost + 18) * g.s / root, Math.max(b.bw, b.bh) * .45 + 8), blast * 170 * g.s / root), ol = Math.hypot(b.ox, b.oy);
+        const lim = Math.min((T.max * boost + 18) * g.s / root, Math.max(b.bw, b.bh) * .45 + 8), ol = Math.hypot(b.ox, b.oy);
         if (ol > lim) { b.ox *= lim / ol; b.oy *= lim / ol; b.mvx *= .5; b.mvy *= .5; }
         // Stay on screen: off the edges, below the HUD, above the paddle zone.
         const minX = Math.min(0, 6 - hx), maxX = Math.max(0, g.w - 6 - hx - b.w);
@@ -405,8 +396,7 @@ export default function GameEngine({ mode, setMode, language, theme, onLanguage,
         if (b.ox < minX) { b.ox = minX; b.mvx = Math.abs(b.mvx) * .3; } else if (b.ox > maxX) { b.ox = maxX; b.mvx = -Math.abs(b.mvx) * .3; }
         if (b.oy < minY) { b.oy = minY; b.mvy = Math.abs(b.mvy) * .3; } else if (b.oy > maxY) { b.oy = maxY; b.mvy = -Math.abs(b.mvy) * .3; }
         // Tilt into the motion, stretch along it (squash & stretch).
-        const spin = 7 + 30 * blast;
-        b.rot += (tr + clamp(b.mvx * 1.2, -spin, spin) / b.mass - b.rot) * (1 - Math.pow(.8, f));
+        b.rot += (tr + clamp(b.mvx * 1.2, -7, 7) / b.mass - b.rot) * (1 - Math.pow(.8, f));
         const sp = Math.hypot(b.mvx, b.mvy), st = Math.min(.07, sp * .011) / root, kx = sp ? Math.abs(b.mvx) / sp : 0, ky = sp ? Math.abs(b.mvy) / sp : 0;
         const el = b.el;
         el.style.translate = `${b.ox.toFixed(2)}px ${b.oy.toFixed(2)}px`;
@@ -486,7 +476,7 @@ export default function GameEngine({ mode, setMode, language, theme, onLanguage,
       for (const b of g.bricks) if (b.alive && b.stage === g.stage) { const r = b.el.getBoundingClientRect(); b.x = r.left; b.y = r.top; b.w = r.width; b.h = r.height; }
       camera(dt);
       if (g.phase === 'done') return;
-      if (g.phase === 'intro') intro(dt, f);
+      if (g.phase === 'intro') intro(dt);
 
       const ks = 12 * g.s * f;
       if (g.keys.left) p.target -= ks; if (g.keys.right) p.target += ks;
@@ -564,18 +554,18 @@ export default function GameEngine({ mode, setMode, language, theme, onLanguage,
       g.pops = g.pops.filter(a => a.life < 55);
       for (const r of g.rings) r.life += f;
       g.rings = g.rings.filter(r => r.life < r.max);
-      if (!g.reduced) g.fx.update(f, w, h, g.s, g.war);
-      // In the arena the ball burns as it flies.
-      if (g.war && !g.reduced && g.phase === 'live') for (const ball of g.balls) if (g.parts.length < 800 && Math.random() < .85 * f) {
-        g.parts.push({ x: ball.x + (Math.random() - .5) * ball.r, y: ball.y + (Math.random() - .5) * ball.r, vx: -ball.vx * .08 + (Math.random() - .5) * .6, vy: -ball.vy * .08 + (Math.random() - .5) * .6, life: 0, max: 14 + Math.random() * 12, color: pick(FIRE), size: (2 + Math.random() * 3) * g.s, fire: true, grav: -.05 });
+      if (!g.reduced) g.fx.update(f, w, h, g.s, g.arena);
+      // In the arena the ball sheds little neon sparks as it flies.
+      if (g.arena && !g.reduced && g.phase === 'live') for (const ball of g.balls) if (g.parts.length < 800 && Math.random() < .6 * f) {
+        g.parts.push({ x: ball.x + (Math.random() - .5) * ball.r, y: ball.y + (Math.random() - .5) * ball.r, vx: -ball.vx * .06 + (Math.random() - .5) * .5, vy: -ball.vy * .06 + (Math.random() - .5) * .5, life: 0, max: 16 + Math.random() * 14, color: pick(GLOW), size: (1.2 + Math.random() * 2) * g.s, glow: true, grav: 0 });
       }
     };
 
     const render = () => {
       const col = pal(), p = g.paddle, w = g.w, h = g.h, py = h - PADDLE_BOTTOM;
       ctx.clearRect(0, 0, w, h);
-      if (sctx) { sctx.clearRect(0, 0, w, h); if (!g.reduced) g.fx.renderSoft(sctx, w, h, g.s, g.war); }
-      if (!g.reduced) g.fx.renderBack(ctx, g.war);
+      if (sctx) { sctx.clearRect(0, 0, w, h); if (!g.reduced) g.fx.renderSoft(sctx, w, h, g.arena); }
+      if (!g.reduced) g.fx.renderBack(ctx);
       // Shockwaves: the lift-off ripple and the "page fights back" jolt.
       for (const r of g.rings) {
         if (r.life < 0) continue; // delayed echo ring
@@ -585,44 +575,11 @@ export default function GameEngine({ mode, setMode, language, theme, onLanguage,
         ctx.globalAlpha = (1 - k) * .25; ctx.beginPath(); ctx.arc(r.x, r.y, 12 + e * r.r * .82, 0, Math.PI * 2); ctx.stroke();
       }
       ctx.globalAlpha = 1;
-      for (const a of g.parts) if (!a.fire) { ctx.globalAlpha = 1 - a.life / a.max; ctx.fillStyle = a.color; ctx.fillRect(a.x, a.y, a.size, a.size); }
+      for (const a of g.parts) if (!a.glow) { ctx.globalAlpha = 1 - a.life / a.max; ctx.fillStyle = a.color; ctx.fillRect(a.x, a.y, a.size, a.size); }
       ctx.globalCompositeOperation = 'lighter';
-      for (const a of g.parts) if (a.fire) { const k = a.life / a.max; ctx.globalAlpha = (1 - k) * .9; ctx.fillStyle = a.color; ctx.beginPath(); ctx.arc(a.x, a.y, a.size * (1 - k * .6), 0, Math.PI * 2); ctx.fill(); }
+      for (const a of g.parts) if (a.glow) { const k = a.life / a.max; ctx.globalAlpha = (1 - k) * .9; ctx.fillStyle = a.color; ctx.beginPath(); ctx.arc(a.x, a.y, a.size * (1 - k * .6), 0, Math.PI * 2); ctx.fill(); }
       ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
-      if (!g.reduced) g.fx.renderFront(ctx, g.s);
-      const it = g.intro;
-      if (it && !it.hit) {
-        const k = Math.min(1, it.t / it.fall);
-        // Its glare lights up the page as it comes in.
-        ctx.globalCompositeOperation = 'lighter';
-        const lr = (260 + 260 * k) * g.s, lg = ctx.createRadialGradient(it.mx, it.my, 0, it.mx, it.my, lr);
-        lg.addColorStop(0, `rgba(255,190,120,${.18 + .22 * k})`); lg.addColorStop(.4, `rgba(255,110,40,${.08 + .1 * k})`); lg.addColorStop(1, 'rgba(255,80,30,0)');
-        ctx.fillStyle = lg; ctx.fillRect(it.mx - lr, it.my - lr, lr * 2, lr * 2);
-        ctx.globalCompositeOperation = 'source-over';
-        // The meteor: tapered fiery tail and a white-hot head.
-        const dx = it.x - it.sx, dy = it.y - it.sy, dl = Math.hypot(dx, dy), ux = dx / dl, uy = dy / dl, nx = -uy, ny = ux;
-        const len = (180 + 260 * k) * g.s, hr = (10 + 14 * k) * g.s, tx = it.mx - ux * len, ty = it.my - uy * len;
-        ctx.save(); ctx.globalCompositeOperation = 'lighter';
-        const tg = ctx.createLinearGradient(it.mx, it.my, tx, ty);
-        tg.addColorStop(0, 'rgba(255,240,210,.95)'); tg.addColorStop(.25, 'rgba(255,154,61,.7)'); tg.addColorStop(1, 'rgba(255,59,47,0)');
-        ctx.fillStyle = tg; ctx.beginPath(); ctx.moveTo(it.mx + nx * hr, it.my + ny * hr); ctx.lineTo(tx, ty); ctx.lineTo(it.mx - nx * hr, it.my - ny * hr); ctx.closePath(); ctx.fill();
-        const hg = ctx.createRadialGradient(it.mx, it.my, 0, it.mx, it.my, hr * 3.2);
-        hg.addColorStop(0, '#ffffff'); hg.addColorStop(.25, 'rgba(255,230,170,.95)'); hg.addColorStop(.55, 'rgba(255,120,40,.45)'); hg.addColorStop(1, 'rgba(255,60,20,0)');
-        ctx.fillStyle = hg; ctx.beginPath(); ctx.arc(it.mx, it.my, hr * 3.2, 0, Math.PI * 2); ctx.fill();
-        ctx.restore();
-      }
-      // Battlefield lock-on brackets around bricks the ball is closing in on.
-      if (g.war) {
-        ctx.strokeStyle = col.laser; ctx.lineWidth = 2;
-        for (const b of g.bricks) if (b.alive && b.alert && b.stage === g.stage) {
-          const pad = 8 * g.s, L = Math.min(14 * g.s, b.w / 3 + pad), x0 = b.x - pad, y0 = b.y - pad, x1 = b.x + b.w + pad, y1 = b.y + b.h + pad;
-          ctx.globalAlpha = Math.min(1, b.fear * 1.6); ctx.beginPath();
-          ctx.moveTo(x0, y0 + L); ctx.lineTo(x0, y0); ctx.lineTo(x0 + L, y0); ctx.moveTo(x1 - L, y0); ctx.lineTo(x1, y0); ctx.lineTo(x1, y0 + L);
-          ctx.moveTo(x1, y1 - L); ctx.lineTo(x1, y1); ctx.lineTo(x1 - L, y1); ctx.moveTo(x0 + L, y1); ctx.lineTo(x0, y1); ctx.lineTo(x0, y1 - L);
-          ctx.stroke();
-        }
-        ctx.globalAlpha = 1;
-      }
+      if (!g.reduced) g.fx.renderFront(ctx);
       ctx.textAlign = 'center';
       for (const d of g.drops) {
         const dw = 74 * g.s, dh = 22 * g.s;
@@ -666,14 +623,14 @@ export default function GameEngine({ mode, setMode, language, theme, onLanguage,
     };
     raf = requestAnimationFrame(loop);
     return () => cancelAnimationFrame(raf);
-  }, [mode, g, c, t, language, enterStage, serve, sync, finish, setWar, stageBanner]);
+  }, [mode, g, c, t, language, enterStage, serve, sync, finish, setArena, stageBanner]);
 
   useEffect(() => { resize(); addEventListener('resize', resize); return () => removeEventListener('resize', resize); }, [resize]);
   useEffect(() => {
     const active = mode === 'playing' || mode === 'paused';
     document.documentElement.classList.toggle('game-active', active);
-    // The battlefield outlives the run under the result screen; it clears once the player leaves or restarts.
-    if (!active) { g.war = false; document.documentElement.classList.remove('cs-intro'); if (mode !== 'won' && mode !== 'over') document.documentElement.classList.remove('cs-war'); }
+    // The arena outlives the run under the result screen; it clears once the player leaves or restarts.
+    if (!active) { g.arena = false; document.documentElement.classList.remove('cs-intro'); if (mode !== 'won' && mode !== 'over') document.documentElement.classList.remove('cs-arena'); }
     if (active) requestAnimationFrame(resize);
     return () => document.documentElement.classList.remove('game-active');
   }, [mode, resize, g]);
@@ -729,9 +686,13 @@ export default function GameEngine({ mode, setMode, language, theme, onLanguage,
   return <div className="cs-ui">
     <canvas ref={softRef} className="cs-canvas cs-soft" hidden={!inGame} aria-hidden="true" />
     <canvas ref={canvasRef} className="cs-canvas" hidden={!inGame} aria-hidden="true" />
+    {(inGame || mode === 'won' || mode === 'over') && <div className="cs-arena-bg" aria-hidden="true"><i /><i /></div>}
     {inGame && <div className="cs-dim" aria-hidden="true" />}
-    {inGame && <div className="cs-war-fx" aria-hidden="true"><i className="cs-vignette" /></div>}
-    {inGame && <div className="cs-flash" ref={flashRef} aria-hidden="true" />}
+    {inGame && paired > 0 && <div className="cs-pair" key={paired} role="status" onAnimationEnd={e => { if (e.target === e.currentTarget) setPaired(0); }}>
+      <svg className="cs-pair-pad" viewBox="0 0 32 24" aria-hidden="true"><path d="M9 4h14c4 0 6.5 3 7.4 7.6l1 5.6c.5 3-1.7 5.2-4 4.6-1.6-.4-2.6-1.8-3.8-3.4L22 16h-12l-1.6 2.4c-1.2 1.6-2.2 3-3.8 3.4-2.3.6-4.5-1.6-4-4.6l1-5.6C2.5 7 5 4 9 4Z" /><path d="M8 9v5M5.5 11.5h5" /><circle cx="22.5" cy="9.6" r="1.1" /><circle cx="25.5" cy="12.4" r="1.1" /></svg>
+      <span className="cs-pair-copy"><b>{c.player1}</b><small>{c.connected}</small></span>
+      <span className="cs-pair-dots" aria-hidden="true"><i data-on="true" /><i /><i /><i /></span>
+    </div>}
 
     {mode === 'idle' && <div className="cs-dock">
       <span className="cs-dock-kicker">{t.idleTop}</span>
@@ -816,7 +777,7 @@ export default function GameEngine({ mode, setMode, language, theme, onLanguage,
     </div>}
 
     {(mode === 'won' || mode === 'over') && results && <div className="cs-overlay" data-won={results.won}>
-      {results.won && <div className="cs-confetti" aria-hidden="true">{Array.from({ length: 28 }, (_, i) => <i key={i} style={{ '--x': `${(i * 37) % 100}%`, '--d': `${(i * 53) % 900}ms`, '--r': `${(i * 71) % 360}deg`, '--c': ['#ff4d2b', '#ff9d3d', '#ffd166', '#fff3e8'][i % 4] } as CSSProperties} />)}</div>}
+      {results.won && <div className="cs-confetti" aria-hidden="true">{Array.from({ length: 28 }, (_, i) => <i key={i} style={{ '--x': `${(i * 37) % 100}%`, '--d': `${(i * 53) % 900}ms`, '--r': `${(i * 71) % 360}deg`, '--c': ['#3ee6d3', '#a78bfa', '#f472d0', '#e6fffb'][i % 4] } as CSSProperties} />)}</div>}
       <section className="cs-panel cs-result" role="dialog" aria-modal="true" aria-labelledby="cs-result-title">
         <div className="cs-emblem" aria-hidden="true">{results.won
           ? <svg viewBox="0 0 24 24"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4Z" /><path d="M7 6H4v1a3 3 0 0 0 3 3M17 6h3v1a3 3 0 0 1-3 3" /></svg>

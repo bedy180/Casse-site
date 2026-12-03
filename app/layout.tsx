@@ -2,17 +2,17 @@ import './globals.css';
 import './game.css';
 import type { Metadata } from 'next';
 export const metadata: Metadata = {
-  title: 'Casse-site | Video Game Store',
+  title: 'GameStore | Video Game Store',
   description: 'Browse indie games, try the arcade and place a demo order.',
   openGraph: {
     type: 'website',
-    title: 'Casse-site Game Store',
+    title: 'GameStore',
     description: 'Browse games for PC and Mac and try the in-store arcade.',
-    images: [{ url: '/gaming/1493711662062-fa541adb3fc8.webp', width: 960, height: 504, alt: 'Casse-site Game Store offer' }],
+    images: [{ url: '/gaming/1493711662062-fa541adb3fc8.webp', width: 960, height: 504, alt: 'GameStore offer' }],
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'Casse-site Game Store',
+    title: 'GameStore',
     description: 'Browse games for PC and Mac and try the in-store arcade.',
     images: ['/gaming/1493711662062-fa541adb3fc8.webp'],
   },

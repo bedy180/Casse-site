@@ -166,11 +166,22 @@ main[data-theme="light"] .brandak-site{color:#103238;background:radial-gradient(
  background: #28b8a9;
 }
 .brandak-mark-brick:nth-child(4) { top: 59%; }
+/* The bricks spell a G: the crossbar and the stem close the lower right; the ball flies out of its mouth. */
+.brandak-mark-brick:nth-child(6) {
+ top: 44%;
+ left: 48%;
+ width: 20%;
+ background: #28b8a9;
+}
+.brandak-mark-brick:nth-child(7) {
+ top: 59%;
+ left: 51%;
+}
 .brandak-mark-ball {
  position: absolute;
- top: 40%;
- left: 56%;
- width: 21%;
+ top: 25%;
+ left: 61%;
+ width: 17%;
  aspect-ratio: 1;
  border-radius: 50%;
  background: #ff9979;

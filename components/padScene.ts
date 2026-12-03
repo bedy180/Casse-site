@@ -1,6 +1,7 @@
 // The hero's rotating 3D game controller on a holographic pedestal, modelled entirely in code with
 // three.js (no model file to download). HeroPad loads this module lazily, so three.js never delays
-// the first paint. Neon follows the site: teal on dark, deeper teal on light, fire once the war starts.
+// the first paint. Neon follows the site: teal on dark, deeper teal on light, teal + violet in the game's arena.
+// When a run starts the game fires `cs:pair` and the controller plays a pairing sequence (spin-up, blinks, flare).
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
@@ -10,7 +11,7 @@ export type PadScene = { dispose(): void };
 const PALETTES = {
   dark: { neon: '#3ee6d3', soft: '#9af7ec' },
   light: { neon: '#0fb5a5', soft: '#5ee8d8' },
-  war: { neon: '#ff5a1f', soft: '#ffc24d' },
+  arena: { neon: '#3ee6d3', soft: '#a78bfa' },
 };
 const AUTO_SPIN = .62; // rad/s: one full turn every ~10 s
 const TAU = Math.PI * 2;
@@ -82,7 +83,7 @@ export function mountPad(host: HTMLElement): PadScene | null {
     x.fillStyle = g; x.fillRect(0, 0, 4, 128);
   }, false);
 
-  // Every colour that follows the palette, so a theme switch (or the war) can glide them all at once.
+  // Every colour that follows the palette, so a theme switch (or the arena) can glide them all at once.
   const neonColors: THREE.Color[] = [], softColors: THREE.Color[] = [];
   const body = new THREE.MeshPhysicalMaterial({ color: '#181e27', metalness: .2, roughness: .45, clearcoat: .55, clearcoatRoughness: .32 }); // satin, stays dark at grazing angles
   const shell = new THREE.MeshPhysicalMaterial({ color: '#262f3c', metalness: .25, roughness: .4, clearcoat: .6 });
@@ -159,9 +160,8 @@ export function mountPad(host: HTMLElement): PadScene | null {
   add(pad, new THREE.TorusGeometry(.17, .015, 10, 48), neon, 0, .12, -F - .01);
   add(pad, smoothExtrude(roundRect(.13, .13, .03), .02, .01), neonSoft, 0, .12, -F - .01).rotation.z = Math.PI / 4;
   // Glows on the lit parts
-  glow(pad, true, L, Y, F + .12, .95, .3);
-  glow(pad, false, R, Y, F + .12, .95, .38);
-  glow(pad, false, 0, .13, F + .06, .7, .28);
+  const padGlows = [glow(pad, true, L, Y, F + .12, .95, .3), glow(pad, false, R, Y, F + .12, .95, .38), glow(pad, false, 0, .13, F + .06, .7, .28)];
+  const padGlowBase = padGlows.map(g => g.material.opacity);
   const aura = glow(scene, false, 0, -.25, -1.6, 5.4, .14); // soft halo behind the whole thing
 
   // ---------- holographic pedestal ----------
@@ -210,15 +210,11 @@ export function mountPad(host: HTMLElement): PadScene | null {
   const under = new THREE.PointLight('#ffffff', 7, 6, 2); under.position.set(0, -1.55, .7); scene.add(under);
   neonColors.push(rim.color, under.color);
 
-  // ---------- palette (dark / light / war) ----------
+  // ---------- palette (dark / light / arena) ----------
   const main = host.closest('main');
   const goal = { neon: new THREE.Color(), soft: new THREE.Color() }, now = { neon: new THREE.Color(), soft: new THREE.Color() };
-  let war = false, holdUntil = 0;
   const retarget = () => {
-    const nowWar = document.documentElement.classList.contains('cs-war');
-    if (nowWar && !war) holdUntil = performance.now() + 1600; // meteor impact: give the blast the whole GPU
-    war = nowWar;
-    const p = war ? PALETTES.war : main?.getAttribute('data-theme') === 'light' ? PALETTES.light : PALETTES.dark;
+    const p = document.documentElement.classList.contains('cs-arena') ? PALETTES.arena : main?.getAttribute('data-theme') === 'light' ? PALETTES.light : PALETTES.dark;
     goal.neon.set(p.neon); goal.soft.set(p.soft); dirty = true;
   };
   const gap = () => Math.abs(now.neon.r - goal.neon.r) + Math.abs(now.neon.g - goal.neon.g) + Math.abs(now.neon.b - goal.neon.b);
@@ -237,8 +233,8 @@ export function mountPad(host: HTMLElement): PadScene | null {
     camera.position.set(0, look.y + d * .16, d); camera.lookAt(look); camera.updateProjectionMatrix(); dirty = true;
   };
   const ro = new ResizeObserver(fit); ro.observe(host); fit();
-  // During a run the controller is one brick among many and the game needs the GPU for its blast:
-  // drop to 1x resolution and 30 fps there, full quality on the normal site.
+  // During a run the controller is one brick among many and the game needs the GPU:
+  // drop to 1x resolution and 30 fps there (except while it pairs), full quality on the normal site.
   let lean = false;
   const setLean = () => {
     const playing = document.documentElement.classList.contains('game-active');
@@ -265,6 +261,10 @@ export function mountPad(host: HTMLElement): PadScene | null {
   const onLeave = () => { if (!dragging) { px = 0; py = 0; } };
   canvas.addEventListener('pointerdown', onDown); canvas.addEventListener('pointermove', onMove);
   canvas.addEventListener('pointerup', onUp); canvas.addEventListener('pointercancel', onUp); canvas.addEventListener('pointerleave', onLeave);
+  // Pairing: the game starts a run. Timeline (s): searching 0-.82 (spins up, three blinks), connected at .82 (flare).
+  let pairAt = -1;
+  const onPair = () => { if (!reduced) { pairAt = performance.now(); dirty = true; } };
+  window.addEventListener('cs:pair', onPair);
 
   // ---------- loop ----------
   const brick = host.closest<HTMLElement>('[data-breakable]');
@@ -272,11 +272,14 @@ export function mountPad(host: HTMLElement): PadScene | null {
   const frame = (stamp: number) => {
     raf = requestAnimationFrame(frame);
     const dt = Math.min(.05, Math.max(0, (stamp - last) / 1000)); last = stamp;
-    if (!visible || document.hidden || brick?.dataset.destroyed === 'true' || stamp < holdUntil) return;
-    if (lean && (skip = !skip)) { last -= dt * 1000; return; } // every other frame; dt then spans both
+    if (!visible || document.hidden || brick?.dataset.destroyed === 'true') return;
+    const p = pairAt < 0 ? -1 : (stamp - pairAt) / 1000;
+    if (p > 2.4) pairAt = -1;
+    const pairing = p >= 0, searching = pairing && p < .82;
+    if (lean && !pairing && (skip = !skip)) { last -= dt * 1000; return; } // every other frame; dt then spans both
     const k = 1 - Math.exp(-dt * 4);
     const fading = gap() > 1e-3;
-    if (fading) { // glide to the new palette (theme switch, or the war starting)
+    if (fading) { // glide to the new palette (theme switch, or the arena opening)
       now.neon.lerp(goal.neon, k); now.soft.lerp(goal.soft, k);
       if (gap() <= 1e-3) { now.neon.copy(goal.neon); now.soft.copy(goal.soft); }
       paint();
@@ -285,7 +288,8 @@ export function mountPad(host: HTMLElement): PadScene | null {
     if (!moving && !dirty && !fading) return; // reduced motion: only redraw when something changed
     dirty = false;
     if (!reduced) t += dt;
-    if (!dragging) vel += ((reduced ? 0 : AUTO_SPIN) - vel) * Math.min(1, dt * 1.4); // a flick slows back to the idle spin
+    // A flick (or the pairing spin-up) slows back to the idle spin.
+    if (!dragging) vel += ((searching ? 13 : reduced ? 0 : AUTO_SPIN) - vel) * Math.min(1, dt * (searching ? 3.5 : 1.4));
     angle += vel * dt;
     spin.rotation.y = angle;
     const bob = reduced ? 0 : .08 * Math.sin(t * 1.5);
@@ -294,8 +298,15 @@ export function mountPad(host: HTMLElement): PadScene | null {
     aim.rotation.x += (py * .16 - aim.rotation.x) * k; aim.rotation.z += (-px * .1 - aim.rotation.z) * k;
     shadow.scale.setScalar(1 - bob * 1.2); (shadow.material as THREE.MeshBasicMaterial).opacity = .55 - bob * .8;
     arcs.rotation.y = t * .45;
-    neon.emissiveIntensity = 2.3 + (reduced ? 0 : .35 * Math.sin(t * 2.2));
-    (aura.material as THREE.SpriteMaterial).opacity = .14 + (reduced ? 0 : .04 * Math.sin(t * 1.3));
+    // Pairing light show: three blinks in time with the blips, a short dim, then the "connected" flare.
+    const blink = !pairing ? 1 : p < .6 ? (Math.floor(p / .1) % 2 ? .12 : 1.15) : searching ? .4 : 1;
+    const flare = pairing && !searching ? 3 * Math.exp(-(p - .82) * 3.4) : 0;
+    neon.emissiveIntensity = (2.3 + (reduced ? 0 : .35 * Math.sin(t * 2.2))) * blink + flare * 2;
+    neonSoft.emissiveIntensity = 1.7 * blink + flare * 1.5;
+    padGlows.forEach((g, i) => { g.material.opacity = padGlowBase[i] * blink * (1 + flare * .7); });
+    under.intensity = 7 * blink + flare * 6;
+    (aura.material as THREE.SpriteMaterial).opacity = (.14 + (reduced ? 0 : .04 * Math.sin(t * 1.3))) * blink + flare * .12;
+    aura.scale.setScalar(5.4 * (1 + flare * .1));
     for (let i = 0; i < N; i++) { let y = motes[i * 3 + 1] + speeds[i] * dt; if (y > 1.6) y -= 1.6; motes[i * 3 + 1] = y; }
     moteGeo.attributes.position.needsUpdate = true;
     for (const o of orbiters) {
@@ -310,7 +321,7 @@ export function mountPad(host: HTMLElement): PadScene | null {
 
   return {
     dispose() {
-      cancelAnimationFrame(raf); mo.disconnect(); ro.disconnect(); io.disconnect();
+      cancelAnimationFrame(raf); mo.disconnect(); ro.disconnect(); io.disconnect(); window.removeEventListener('cs:pair', onPair);
       canvas.removeEventListener('pointerdown', onDown); canvas.removeEventListener('pointermove', onMove);
       canvas.removeEventListener('pointerup', onUp); canvas.removeEventListener('pointercancel', onUp); canvas.removeEventListener('pointerleave', onLeave);
       scene.traverse(o => {
