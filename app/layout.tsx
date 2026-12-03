@@ -2,19 +2,17 @@ import './globals.css';
 import './game.css';
 import type { Metadata } from 'next';
 export const metadata: Metadata = {
-  title: 'GameStore | Video Game Store',
-  description: 'Browse indie games, try the arcade and place a demo order.',
+  title: 'Musée 2046 | Le casse-briques de 2006 à 2046',
+  description: 'Quarante ans de réussites humaines, une salle par décennie. Chaque niveau du casse-briques traverse dix ans.',
   openGraph: {
     type: 'website',
-    title: 'GameStore',
-    description: 'Browse games for PC and Mac and try the in-store arcade.',
-    images: [{ url: '/gaming/1493711662062-fa541adb3fc8.webp', width: 960, height: 504, alt: 'GameStore offer' }],
+    title: 'Musée 2046',
+    description: 'Le musée des réussites de l’Humanité, de 2006 à 2046, à jouer en casse-briques.',
   },
   twitter: {
-    card: 'summary_large_image',
-    title: 'GameStore',
-    description: 'Browse games for PC and Mac and try the in-store arcade.',
-    images: ['/gaming/1493711662062-fa541adb3fc8.webp'],
+    card: 'summary',
+    title: 'Musée 2046',
+    description: 'Le musée des réussites de l’Humanité, de 2006 à 2046, à jouer en casse-briques.',
   },
 };
-export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) { return <html lang="en"><head><link rel="preconnect" href="https://fonts.googleapis.com" /><link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="" /><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,700&family=Space+Grotesk:wght@500;600;700&display=swap" /></head><body>{children}</body></html>; }
+export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) { return <html lang="fr"><head><link rel="preconnect" href="https://fonts.googleapis.com" /><link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="" /><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,700&family=Space+Grotesk:wght@500;600;700&display=swap" /></head><body>{children}</body></html>; }

@@ -4,7 +4,7 @@ import TargetSite from '@/components/TargetSite';
 import GameEngine, { type Mode } from '@/components/GameEngine';
 import type { Language, Theme } from '@/lib/i18n';
 export default function Home() {
- const [language,setLanguage]=useState<Language>('en');
+ const [language,setLanguage]=useState<Language>('fr');
  const [theme,setTheme]=useState<Theme>('dark');
  const [mode,setMode]=useState<Mode>('idle');
  const toggleTheme=()=>setTheme(t=>t==='dark'?'light':'dark');

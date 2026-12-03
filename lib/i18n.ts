@@ -3,12 +3,12 @@ export type Theme = 'dark' | 'light';
 
 export const gameCopy = {
   en: {
-    stageNames: ['The Hero', 'The Gallery', 'The Finale'],
+    stageNames: ["2006 – 2016", "2016 – 2026", "2026 – 2036", "2036 – 2046"],
     stage: 'Stage', cleared: 'cleared', bonus: 'Stage bonus',
     tiers: ['Warm-up: the page floats', 'They sense the ball', 'They dodge the ball', 'They read your shots', 'Untouchable mode'],
-    launch: 'Or click the page · Space pauses', launchBtn: 'Launch', getReady: 'Get ready…', fightBack: 'The page fights back!', player1: 'Player 1', connected: 'Controller connected',
+    launch: 'Or click the page · Space pauses', launchBtn: 'Launch', getReady: 'Get ready…', fightBack: "The museum fights back!", player1: "Visitor 1", connected: "The museum lights up",
     setupKicker: 'New run', setupTitle: 'Choose your chaos',
-    setupCopy: 'The page is the level. Tune the run, then we glide down to stage one.',
+    setupCopy: "The museum is the level: one room per decade, from 2006 to 2046. Tune the run, then we glide down to the first room.",
     difficulty: 'Difficulty', lives: 'Lives', powerups: 'Power-ups', sound: 'Sound', on: 'On', off: 'Off',
     levels: [
       { name: 'Chill', hint: 'Slow ball, wide paddle' },
@@ -16,17 +16,17 @@ export const gameCopy = {
       { name: 'Chaos', hint: 'Fast ball, tiny paddle' },
     ],
     startRun: 'Start the run', cancel: 'Not now',
-    paused: 'Paused', pausedCopy: 'The page is holding its breath.', resume: 'Resume', restart: 'Restart run', quit: 'Quit to site', pause: 'Pause',
+    paused: 'Paused', pausedCopy: "The museum is holding its breath.", resume: 'Resume', restart: 'Restart run', quit: 'Back to the museum', pause: 'Pause',
     time: 'Time', bestCombo: 'Best combo', record: 'New record', best: 'Best',
     replay: 'Play again', customize: 'Change settings', retry: 'Try again',
   },
   fr: {
-    stageNames: ['L’accroche', 'La galerie', 'Le final'],
+    stageNames: ["2006 – 2016", "2016 – 2026", "2026 – 2036", "2036 – 2046"],
     stage: 'Niveau', cleared: 'terminé', bonus: 'Bonus de niveau',
     tiers: ['Échauffement : la page flotte', 'Ils sentent la balle', 'Ils esquivent la balle', 'Ils anticipent tes tirs', 'Mode intouchable'],
-    launch: 'Ou clique sur la page · Espace = pause', launchBtn: 'Lancer', getReady: 'Prépare-toi…', fightBack: 'La page riposte !', player1: 'Joueur 1', connected: 'Manette connectée',
+    launch: 'Ou clique sur la page · Espace = pause', launchBtn: 'Lancer', getReady: 'Prépare-toi…', fightBack: "Le musée riposte !", player1: "Visiteur 1", connected: "Le musée s’allume",
     setupKicker: 'Nouvelle partie', setupTitle: 'Choisis ton chaos',
-    setupCopy: 'La page est le niveau. Règle ta partie, puis on descend au niveau un.',
+    setupCopy: "Le musée est le niveau : une salle par décennie, de 2006 à 2046. Règle ta partie, puis on descend dans la première salle.",
     difficulty: 'Difficulté', lives: 'Vies', powerups: 'Bonus', sound: 'Son', on: 'Oui', off: 'Non',
     levels: [
       { name: 'Tranquille', hint: 'Balle lente, raquette large' },
@@ -34,17 +34,17 @@ export const gameCopy = {
       { name: 'Chaos', hint: 'Balle rapide, mini raquette' },
     ],
     startRun: 'Lancer la partie', cancel: 'Plus tard',
-    paused: 'Pause', pausedCopy: 'La page retient son souffle.', resume: 'Reprendre', restart: 'Recommencer', quit: 'Retour au site', pause: 'Pause',
+    paused: 'Pause', pausedCopy: "Le musée retient son souffle.", resume: 'Reprendre', restart: 'Recommencer', quit: 'Retour au musée', pause: 'Pause',
     time: 'Temps', bestCombo: 'Meilleur combo', record: 'Nouveau record', best: 'Record',
     replay: 'Rejouer', customize: 'Changer les réglages', retry: 'Réessayer',
   },
   ar: {
-    stageNames: ['الواجهة', 'المعرض', 'الختام'],
+    stageNames: ["2006 – 2016", "2016 – 2026", "2026 – 2036", "2036 – 2046"],
     stage: 'المرحلة', cleared: 'اكتملت', bonus: 'مكافأة المرحلة',
     tiers: ['إحماء: الصفحة تطفو', 'العناصر تشعر بالكرة', 'العناصر تتفادى الكرة', 'العناصر تتوقع ضرباتك', 'وضع لا يُلمس'],
-    launch: 'أو انقر على الصفحة · المسافة للإيقاف', launchBtn: 'إطلاق', getReady: 'استعد…', fightBack: 'الصفحة تقاوم!', player1: 'اللاعب 1', connected: 'تم توصيل يد التحكم',
+    launch: 'أو انقر على الصفحة · المسافة للإيقاف', launchBtn: 'إطلاق', getReady: 'استعد…', fightBack: "المتحف يقاوم!", player1: "الزائر 1", connected: "المتحف يضيء",
     setupKicker: 'جولة جديدة', setupTitle: 'اختر فوضاك',
-    setupCopy: 'الصفحة هي المستوى. اضبط جولتك ثم ننزل إلى المرحلة الأولى.',
+    setupCopy: "المتحف هو المستوى: قاعة لكل عقد، من 2006 إلى 2046. اضبط جولتك، ثم ننزل إلى القاعة الأولى.",
     difficulty: 'الصعوبة', lives: 'المحاولات', powerups: 'المعززات', sound: 'الصوت', on: 'تشغيل', off: 'إيقاف',
     levels: [
       { name: 'هادئ', hint: 'كرة بطيئة ومضرب عريض' },
@@ -52,7 +52,7 @@ export const gameCopy = {
       { name: 'فوضى', hint: 'كرة سريعة ومضرب صغير' },
     ],
     startRun: 'ابدأ الجولة', cancel: 'ليس الآن',
-    paused: 'إيقاف مؤقت', pausedCopy: 'الصفحة تحبس أنفاسها.', resume: 'متابعة', restart: 'إعادة الجولة', quit: 'العودة إلى الموقع', pause: 'إيقاف',
+    paused: 'إيقاف مؤقت', pausedCopy: "المتحف يحبس أنفاسه.", resume: 'متابعة', restart: 'إعادة الجولة', quit: 'العودة إلى المتحف', pause: 'إيقاف',
     time: 'الوقت', bestCombo: 'أفضل تتابع', record: 'رقم قياسي جديد', best: 'الأفضل',
     replay: 'العب مجددًا', customize: 'تغيير الإعدادات', retry: 'حاول مجددًا',
   },
@@ -66,8 +66,8 @@ const en = {
   pricingEyebrow: 'PRICING THAT JUST MAKES SENSE', pricingTitle: 'Pick your', power: 'power level.', pricingCopy: 'Start free. Upgrade when your spreadsheet gets too powerful.', plans: ['FOR THE CURIOUS', 'FOR THE GO-GETTERS', 'FOR THE BIG LEAGUES'], planNames: ['Starter', 'Pro', 'Enterprise'], planCopy: ['Dip your toes. Keep your shoes on.', 'For when you’re going places.', 'We’ll make a slide deck about it.'], forever: '/ forever', monthly: '/ user / month', depends: 'starting at “it depends”', customPrice: 'Let’s talk', popular: 'MOST POPULAR ✦', freeButton: 'Get started free', proButton: 'Try Pro free', salesButton: 'Contact sales', perks: [['Up to 3 team members', '12 very useful features', 'Community support (good vibes)'], ['Unlimited everything*', 'Advanced AI-powered insights', 'Priority support (real humans!)'], ['Everything in Pro, plus more', 'Dedicated success person', 'Invoicing you can frame']], limits: '*Some limits may apply. See the limits page.',
   ctaEyebrow: 'YOUR NEXT BIG THING STARTS HERE', ctaTitle: 'Ready to feel', unstoppable: 'unstoppable?', ctaCopy: 'Join thousands of teams doing their best work. You could be next!', free: 'Start for free', noCard: 'No credit card. No commitment. No awkward breakup.', footer: '© 2025 dotted inc. Made with suspicious confidence.', legal: 'Privacy   Terms   Status: probably fine',
   error: '500 — Server having a moment', errorCopy: 'We’ve alerted the hamsters.', bug: '404 Bug detected', bugCopy: 'It’s probably a feature.', cookies: 'We use cookies', cookieCopy: 'To make this site work and to know that you were here.', accept: 'Accept all',
-  idleTop: 'THIS SITE LOOKS A LITTLE TOO INTACT', activate: '🔨 CASSE-SITE MODE', idleBottom: 'DESTROY THE UI · SAVE YOUR SANITY', game: 'DOM DESTROYER', arcade: 'ARCADE MODE', score: 'SCORE', combo: 'COMBO', lives: 'LIVES', progress: 'DESTRUCTION', remaining: 'REMAINING', reset: 'RESET', move: 'MOVE WITH MOUSE / ← →', mute: 'Toggle sound', language: 'Language', switchLight: 'Switch to light mode', switchDark: 'Switch to dark mode', critical: 'CRITICAL', hp: 'HP', powerups: ['MULTI-BALL','WIDE PADDLE','LASER'], bossCore: 'SERVER CORE', chartDays: ['MON','TUE','WED','THU','FRI','SAT','SUN'],
-  wonEyebrow: 'THE INTERNET IS YOURS', overEyebrow: 'THE BUGS GOT YOU', wonTitle: 'DOM demolished.', overTitle: '404: Paddle not found.', wonCopy: 'A flawless audit of questionable design choices.', overCopy: 'The site survived this round. It’s feeling smug about it.', finalScore: 'FINAL SCORE', destroyed: 'DESTROYED', elementsLeft: 'ELEMENTS LEFT', again: 'PLAY AGAIN (REBUILD SITE)', back: 'Back to the website',
+  idleTop: 'THIS SITE LOOKS A LITTLE TOO INTACT', activate: '🔨 CASSE-SITE MODE', idleBottom: 'DESTROY THE UI · SAVE YOUR SANITY', game: "MUSEUM 2046", arcade: 'ARCADE MODE', score: 'SCORE', combo: 'COMBO', lives: 'LIVES', progress: 'DESTRUCTION', remaining: 'REMAINING', reset: 'RESET', move: 'MOVE WITH MOUSE / ← →', mute: 'Toggle sound', language: 'Language', switchLight: 'Switch to light mode', switchDark: 'Switch to dark mode', critical: 'CRITICAL', hp: 'HP', powerups: ['MULTI-BALL','WIDE PADDLE','LASER'], bossCore: 'SERVER CORE', chartDays: ['MON','TUE','WED','THU','FRI','SAT','SUN'],
+  wonEyebrow: "2046 REACHED", overEyebrow: "TIME HAS PASSED", wonTitle: "Forty years crossed.", overTitle: "The memory fades.", wonCopy: "From 2006 to 2046, every room is cleared. The rest is written tonight.", overCopy: "It lasts as long as someone remembers it. Try again.", finalScore: 'FINAL SCORE', destroyed: 'DESTROYED', elementsLeft: 'ELEMENTS LEFT', again: 'PLAY AGAIN (REBUILD SITE)', back: "Back to the museum",
 } as const;
 
 const fr = {
@@ -78,8 +78,8 @@ const fr = {
   pricingEyebrow: 'DES TARIFS SIMPLES, PROMIS', pricingTitle: 'Choisissez votre', power: 'niveau.', pricingCopy: 'Commencez gratuitement. Passez à la suite quand votre tableur déborde.', plans: ['POUR LES CURIEUX', 'POUR LES AMBITIEUX', 'POUR LES GRANDES ÉQUIPES'], planNames: ['Starter', 'Pro', 'Entreprise'], planCopy: ['Pour essayer sans se mouiller.', 'Quand vous passez à la vitesse supérieure.', 'On vous prépare une présentation.'], forever: '/ pour toujours', monthly: '/ utilisateur / mois', depends: 'à partir de « ça dépend »', customPrice: 'Parlons-en', popular: 'LE PLUS POPULAIRE ✦', freeButton: 'Commencer gratuitement', proButton: 'Essayer Pro gratuitement', salesButton: 'Contacter les ventes', perks: [['Jusqu’à 3 membres', '12 fonctionnalités utiles', 'Aide de la communauté'], ['Tout en illimité*', 'Analyses avancées par IA', 'Assistance prioritaire humaine'], ['Tout Pro, et plus encore', 'Un interlocuteur dédié', 'Factures à encadrer']], limits: '*Certaines limites s’appliquent. Voir les détails.',
   ctaEyebrow: 'VOTRE PROCHAIN GRAND PROJET COMMENCE ICI', ctaTitle: 'Prêt à vous sentir', unstoppable: 'inarrêtable ?', ctaCopy: 'Des milliers d’équipes donnent le meilleur. À vous de jouer !', free: 'Commencer gratuitement', noCard: 'Sans carte bancaire, sans engagement, sans rupture gênante.', footer: '© 2025 dotted inc. Créé avec une confiance suspecte.', legal: 'Confidentialité   Conditions   État : ça va',
   error: '500 — Le serveur fait une pause', errorCopy: 'Les hamsters sont prévenus.', bug: 'Bug 404 détecté', bugCopy: 'C’est sûrement une fonctionnalité.', cookies: 'Nous utilisons des cookies', cookieCopy: 'Pour faire fonctionner le site et savoir que vous êtes passé.', accept: 'Tout accepter',
-  idleTop: 'CE SITE SEMBLE UN PEU TROP INTACT', activate: '🔨 MODE CASSE-SITE', idleBottom: 'DÉTRUISEZ L’INTERFACE · LIBÉREZ-VOUS', game: 'DOM DESTROYER', arcade: 'MODE ARCADE', score: 'SCORE', combo: 'COMBO', lives: 'VIES', progress: 'DESTRUCTION', remaining: 'RESTANTS', reset: 'RECOMMENCER', move: 'SOURIS / ← → POUR BOUGER', mute: 'Activer/désactiver le son', language: 'Langue', switchLight: 'Passer en mode clair', switchDark: 'Passer en mode sombre', critical: 'CRITIQUE', hp: 'PV', powerups: ['MULTI-BALLE','RAQUETTE LARGE','LASER'], bossCore: 'NOYAU SERVEUR', chartDays: ['LUN','MAR','MER','JEU','VEN','SAM','DIM'],
-  wonEyebrow: 'INTERNET EST À VOUS', overEyebrow: 'LES BUGS ONT GAGNÉ', wonTitle: 'DOM démoli.', overTitle: '404 : raquette introuvable.', wonCopy: 'Audit impeccable de choix de design discutables.', overCopy: 'Le site a survécu. Il fanfaronne déjà.', finalScore: 'SCORE FINAL', destroyed: 'DÉTRUITS', elementsLeft: 'ÉLÉMENTS RESTANTS', again: 'REJOUER (RECONSTRUIRE LE SITE)', back: 'Retour au site',
+  idleTop: 'CE SITE SEMBLE UN PEU TROP INTACT', activate: '🔨 MODE CASSE-SITE', idleBottom: 'DÉTRUISEZ L’INTERFACE · LIBÉREZ-VOUS', game: "MUSÉE 2046", arcade: 'MODE ARCADE', score: 'SCORE', combo: 'COMBO', lives: 'VIES', progress: 'DESTRUCTION', remaining: 'RESTANTS', reset: 'RECOMMENCER', move: 'SOURIS / ← → POUR BOUGER', mute: 'Activer/désactiver le son', language: 'Langue', switchLight: 'Passer en mode clair', switchDark: 'Passer en mode sombre', critical: 'CRITIQUE', hp: 'PV', powerups: ['MULTI-BALLE','RAQUETTE LARGE','LASER'], bossCore: 'NOYAU SERVEUR', chartDays: ['LUN','MAR','MER','JEU','VEN','SAM','DIM'],
+  wonEyebrow: "2046 ATTEINT", overEyebrow: "LE TEMPS A PASSÉ", wonTitle: "Quarante ans traversés.", overTitle: "Le souvenir s’efface.", wonCopy: "De 2006 à 2046, toutes les salles sont vidées. La suite s’écrit cette nuit.", overCopy: "Il tient tant que quelqu’un s’en souvient. Réessaie.", finalScore: 'SCORE FINAL', destroyed: 'DÉTRUITS', elementsLeft: 'ÉLÉMENTS RESTANTS', again: 'REJOUER (RECONSTRUIRE LE SITE)', back: "Retour au musée",
 } as const;
 
 const ar = {
@@ -90,8 +90,8 @@ const ar = {
   pricingEyebrow: 'أسعار واضحة وبسيطة', pricingTitle: 'اختر', power: 'مستوى قوتك.', pricingCopy: 'ابدأ مجانًا. طوّر خطتك عندما يصبح جدولك قويًا جدًا.', plans: ['للمهتمين', 'للطموحين', 'للمؤسسات الكبرى'], planNames: ['المبتدئ', 'المحترف', 'المؤسسات'], planCopy: ['جرّب الخدمة بهدوء.', 'لمن يريد التقدم.', 'سنعد عرضًا تقديميًا لأجلك.'], forever: '/ للأبد', monthly: '/ مستخدم / شهر', depends: 'يبدأ من «حسب الحالة»', customPrice: 'لنتحدث', popular: 'الأكثر شيوعًا ✦', freeButton: 'ابدأ مجانًا', proButton: 'جرّب المحترف مجانًا', salesButton: 'تواصل مع المبيعات', perks: [['حتى ٣ أعضاء بالفريق', '١٢ ميزة مفيدة', 'دعم المجتمع'], ['كل شيء بلا حدود*', 'رؤى متقدمة بالذكاء الاصطناعي', 'دعم أولوية من أشخاص حقيقيين'], ['كل مزايا المحترف وأكثر', 'مسؤول نجاح مخصص', 'فواتير تستحق التأطير']], limits: '*قد تُطبق بعض الحدود. راجع التفاصيل.',
   ctaEyebrow: 'مشروعك الكبير التالي يبدأ هنا', ctaTitle: 'هل أنت مستعد لتصبح', unstoppable: 'لا يُقهر؟', ctaCopy: 'انضم إلى آلاف الفرق التي تقدم أفضل ما لديها. دورك الآن!', free: 'ابدأ مجانًا', noCard: 'بلا بطاقة ائتمان أو التزام أو انفصال محرج.', footer: '© ٢٠٢٥ دوتد. صُنع بثقة تدعو للريبة.', legal: 'الخصوصية   الشروط   الحالة: بخير غالبًا',
   error: '٥٠٠ — الخادم يأخذ استراحة', errorCopy: 'أخبرنا حيوانات الهامستر.', bug: 'تم اكتشاف خطأ ٤٠٤', bugCopy: 'ربما هي ميزة.', cookies: 'نستخدم ملفات تعريف الارتباط', cookieCopy: 'لتشغيل الموقع ومعرفة أنك زرتنا.', accept: 'قبول الكل',
-  idleTop: 'يبدو الموقع سليمًا أكثر من اللازم', activate: '🔨 وضع تكسير الموقع', idleBottom: 'حطّم الواجهة · حرر طاقتك', game: 'مدمر DOM', arcade: 'وضع الأركيد', score: 'النقاط', combo: 'التتابع', lives: 'المحاولات', progress: 'نسبة التدمير', remaining: 'المتبقي', reset: 'إعادة', move: 'حرّك بالفأرة أو ← →', mute: 'تبديل الصوت', language: 'اللغة', switchLight: 'التبديل إلى الوضع الفاتح', switchDark: 'التبديل إلى الوضع الداكن', critical: 'حالة حرجة', hp: 'نقاط صحة', powerups: ['كرات متعددة','مضرب عريض','ليزر'], bossCore: 'نواة الخادم', chartDays: ['أحد','إثن','ثلا','أرب','خمي','جمع','سبت'],
-  wonEyebrow: 'الإنترنت أصبح لك', overEyebrow: 'الأخطاء انتصرت', wonTitle: 'تم تدمير DOM.', overTitle: '٤٠٤: المضرب غير موجود.', wonCopy: 'مراجعة مثالية لخيارات تصميم مشكوك فيها.', overCopy: 'نجا الموقع هذه المرة. إنه يتباهى الآن.', finalScore: 'النتيجة النهائية', destroyed: 'تم تدميره', elementsLeft: 'العناصر المتبقية', again: 'العب مجددًا (أعد بناء الموقع)', back: 'العودة إلى الموقع',
+  idleTop: 'يبدو الموقع سليمًا أكثر من اللازم', activate: '🔨 وضع تكسير الموقع', idleBottom: 'حطّم الواجهة · حرر طاقتك', game: "متحف 2046", arcade: 'وضع الأركيد', score: 'النقاط', combo: 'التتابع', lives: 'المحاولات', progress: 'نسبة التدمير', remaining: 'المتبقي', reset: 'إعادة', move: 'حرّك بالفأرة أو ← →', mute: 'تبديل الصوت', language: 'اللغة', switchLight: 'التبديل إلى الوضع الفاتح', switchDark: 'التبديل إلى الوضع الداكن', critical: 'حالة حرجة', hp: 'نقاط صحة', powerups: ['كرات متعددة','مضرب عريض','ليزر'], bossCore: 'نواة الخادم', chartDays: ['أحد','إثن','ثلا','أرب','خمي','جمع','سبت'],
+  wonEyebrow: "وصلت إلى 2046", overEyebrow: "مضى الوقت", wonTitle: "عبرت أربعين عامًا.", overTitle: "الذكرى تتلاشى.", wonCopy: "من 2006 إلى 2046، أُفرغت كل القاعات. البقية تُكتب الليلة.", overCopy: "تبقى ما دام هناك من يتذكّرها. حاول مجددًا.", finalScore: 'النتيجة النهائية', destroyed: 'تم تدميره', elementsLeft: 'العناصر المتبقية', again: 'العب مجددًا (أعد بناء الموقع)', back: "العودة إلى المتحف",
 } as const;
 
 export const translations = { en, fr, ar };
@@ -115,7 +115,7 @@ export const brandakCopy = {
     emptyAlt: "Brandak celebration card",
     qrAlt: "Brandak QR code",
     cardAlt: "Brandak profile badge",
-    shareSummary: "I scored {score} and cleared 100% of the page on GameStore!",
+    shareSummary: "I crossed 2006 → 2046 with {score} points in the Museum 2046 brick breaker!",
     copyShare: "Copy victory summary",
     copiedShare: "Copied!",
     shareLabel: "Share your run",
@@ -136,7 +136,7 @@ export const brandakCopy = {
     emptyAlt: "Carte de c\u00e9l\u00e9bration Brandak",
     qrAlt: "Code QR Brandak",
     cardAlt: "Badge de profil Brandak",
-    shareSummary: "J'ai marqu\u00e9 {score} points et d\u00e9truit 100 % de la page sur GameStore !",
+    shareSummary: "J’ai traversé 2006 → 2046 avec {score} points au casse-briques du Musée 2046 !",
     copyShare: "Copier le r\u00e9sum\u00e9 de victoire",
     copiedShare: "Copi\u00e9 !",
     shareLabel: "Partagez votre partie",
@@ -157,7 +157,7 @@ export const brandakCopy = {
     emptyAlt: "\u0628\u0637\u0627\u0642\u0629 \u0627\u062d\u062a\u0641\u0627\u0644 Brandak",
     qrAlt: "\u0631\u0645\u0632 QR \u0645\u0646 Brandak",
     cardAlt: "\u0634\u0627\u0631\u0629 \u0627\u0644\u0645\u0644\u0641 \u0627\u0644\u0634\u062e\u0635\u064a \u0645\u0646 Brandak",
-    shareSummary: "\u062d\u0642\u0642\u062a {score} \u0646\u0642\u0637\u0629 \u0648\u062d\u0637\u0645\u062a \u0661\u0660\u0660\u066a \u0645\u0646 \u0627\u0644\u0635\u0641\u062d\u0629 \u0641\u064a GameStore!",
+    shareSummary: "عبرت من 2006 إلى 2046 وحققت {score} نقطة في لعبة تكسير الطوب في متحف 2046!",
     copyShare: "\u0627\u0646\u0633\u062e \u0645\u0644\u062e\u0635 \u0627\u0644\u0641\u0648\u0632",
     copiedShare: "\u062a\u0645 \u0627\u0644\u0646\u0633\u062e!",
     shareLabel: "\u0634\u0627\u0631\u0643 \u0646\u062a\u064a\u062c\u062a\u0643",

@@ -1,0 +1,342 @@
+GAMESTORE
+La boutique de jeux vidéo qui devient un casse-briques
+Description détaillée du projet
+
+======================================================================
+
+
+1. PRÉSENTATION GÉNÉRALE
+
+GameStore est un site web de boutique de jeux vidéo : consoles, jeux, PC gaming, accessoires, cartes cadeaux, mobilier et produits dérivés. Ce site cache un jeu. En un clic, le site lui-même devient le niveau d'un casse-briques : les titres, les paragraphes, les boutons, les cartes produits et même la manette de jeu en 3D de la page d'accueil deviennent des briques que le joueur doit détruire avec une balle et une raquette.
+
+Le projet réunit donc deux applications dans une seule page :
+
+- Un vrai site vitrine : un catalogue de 26 produits, un filtre par catégorie, un panier, une commande de démonstration, trois langues (anglais, français, arabe) et un thème clair ou sombre.
+
+- Un jeu d'arcade, appelé « mode Casse-site », qui utilise les éléments HTML du site comme briques. Ces éléments flottent, esquivent la balle, se brisent, et la difficulté augmente d'étape en étape.
+
+L'idée principale du projet est de transformer une page web ordinaire en terrain de jeu, sans créer de niveau séparé : c'est le contenu réel du site qui sert de niveau.
+
+
+2. FONCTIONNALITÉS PRINCIPALES
+
+- Page d'accueil : un titre, un texte d'accroche, un bouton « Jouer au casse-briques » et une manette de jeu en 3D qui tourne sur un socle lumineux.
+- Catalogue : 26 produits répartis en 7 catégories, avec image, plateforme, prix en euros et bouton « Ajouter au panier ».
+- Panier : quantités modifiables, total, confirmation d'une commande de démonstration.
+- Guide d'achat : une section d'information sur les plateformes (PC, PS5, Xbox, Switch).
+- Jeu : un casse-briques en 3 étapes sur les éléments de la page, avec 3 niveaux de difficulté, des bonus, des combos, des briques « boss » et un meilleur score.
+- Lancement du jeu : une animation « manette connectée » où la manette 3D s'appaire, puis une vague de lumière réveille la page.
+- Ambiance du jeu : une « arène néon » avec un fond bleu nuit, des néons turquoise et violet et des particules de lumière.
+- Langues : anglais, français et arabe, avec un affichage de droite à gauche pour l'arabe.
+- Thèmes : sombre et clair. La partie se joue toujours en thème sombre.
+
+
+3. TECHNOLOGIES UTILISÉES
+
+- Next.js 14 (App Router) : le framework React qui gère la page, la compilation et le déploiement.
+- React 18 : l'interface du site, du tableau de bord du jeu (HUD), des menus et des écrans de fin.
+- TypeScript 5 : tout le code est typé.
+- Canvas 2D : le dessin du jeu (balle, raquette, particules, vague de lumière).
+- Web Animations API : les animations des éléments HTML (destruction, illumination, rebonds).
+- three.js 0.187 : la manette 3D de la page d'accueil, modélisée entièrement en code.
+- Web Audio API : tous les sons sont synthétisés en direct, sans aucun fichier audio.
+- CSS : deux feuilles de style, une pour le site (globals.css) et une pour le jeu (game.css).
+- Vercel : l'hébergement prévu pour le site.
+
+Le projet ne possède ni base de données ni serveur d'API : tout fonctionne directement dans le navigateur de l'utilisateur.
+
+
+4. INSTALLATION ET LANCEMENT
+
+Prérequis : Node.js version 18.17 ou plus récente, et npm.
+
+- Installer les dépendances : npm install
+- Lancer le site en développement : npm run dev (le site est alors disponible à l'adresse http://localhost:3000)
+- Compiler une version de production : npm run build
+- Lancer la version de production : npm start
+- Vérifier les types TypeScript : npx tsc --noEmit -p .
+
+
+5. ORGANISATION DES FICHIERS
+
+Dossier app :
+- layout.tsx : le squelette HTML de la page, le titre « GameStore », les informations de partage sur les réseaux sociaux et les polices.
+- page.tsx : la page unique du site. Elle garde en mémoire la langue, le thème et l'état du jeu, et assemble le site et le jeu.
+- globals.css : le style du site boutique (navigation, accueil, catalogue, panier, logo).
+- game.css : le style du jeu (HUD, menus, bannières, arène néon, message « Manette connectée »).
+
+Dossier components :
+- TargetSite.tsx : le site boutique. Il marque chaque élément qui peut être cassé.
+- GameEngine.tsx : le moteur du jeu (boucle, physique, collisions, score, HUD, menus, écrans de fin).
+- fx.ts : les effets dessinés sur le canevas (vague de lumière, particules d'ambiance, lueurs).
+- sound.ts : les sons synthétisés.
+- HeroPad.tsx : le chargement de la manette 3D à la demande, avec une image de secours si le navigateur ne gère pas la 3D.
+- padScene.ts : la scène 3D (manette, socle, lumières, animation, réaction à l'appairage).
+- LanguageSelect.tsx : le sélecteur de langue.
+
+Dossier lib :
+- store.ts : le catalogue (produits, catégories, prix) et les textes du site dans les trois langues.
+- i18n.ts : les textes du jeu dans les trois langues (noms des étapes, niveaux, menus, messages).
+
+Dossier public :
+- products : les images des produits.
+- gaming et brandak : les images d'illustration et de partage.
+
+Le projet compte environ 2 900 lignes de code, dont environ 800 pour le moteur du jeu.
+
+
+6. ARCHITECTURE
+
+6.1. Une page, deux couches
+
+La page affiche deux composants superposés.
+
+Le premier, TargetSite, est le site normal écrit en HTML. Chaque élément destructible porte des attributs qui le décrivent :
+- data-breakable indique que l'élément est une brique ;
+- data-points indique les points qu'il rapporte ;
+- data-type indique son type : normal, multiball, laser ou boss ;
+- data-stage, placé sur chaque section, indique l'étape à laquelle l'élément appartient (0, 1 ou 2).
+
+Le second, GameEngine, est une couche posée par-dessus le site. Elle contient deux canevas transparents (un canevas net et un canevas flou à demi-résolution), le HUD, les menus et les écrans de fin.
+
+Le moteur ne connaît pas le contenu du site à l'avance. Au lancement d'une partie, il parcourt la page, trouve tous les éléments marqués comme briques, mesure leur position à l'écran et les transforme en briques de jeu. N'importe quel élément HTML peut donc devenir une brique : il suffit de lui ajouter ces attributs.
+
+6.2. Les états du jeu
+
+Le jeu passe par six états :
+- idle : le site normal ;
+- setup : le menu de réglages avant la partie ;
+- playing : la partie en cours ;
+- paused : la partie en pause ;
+- won : l'écran de victoire ;
+- over : l'écran de défaite.
+
+Pendant une partie, des classes sont ajoutées sur la balise html pour que le style du site se transforme :
+- game-active : la partie est en cours (curseur caché, contours sur les briques, navigation masquée) ;
+- cs-intro : pendant l'appairage de la manette (projecteur sur la manette, reste de la page assombri) ;
+- cs-arena : l'arène néon (fond, couleurs et HUD turquoise et violet) ;
+- data-cs-stage : le numéro de l'étape en cours (les autres étapes sont estompées).
+
+6.3. La boucle de jeu
+
+Tout l'état d'une partie (balles, briques, particules, score) est rangé dans un seul objet modifiable, et non dans l'état React. Ainsi, la boucle de jeu, qui tourne à chaque image de l'écran, ne dépend jamais d'un nouveau rendu React. React ne se met à jour que pour le HUD (score, vies, combo) et pour les menus.
+
+À chaque image, le moteur effectue les opérations suivantes :
+1. les briques flottantes calculent leur nouvelle position (ressort amorti et esquive) et l'écrivent dans leur style ;
+2. leurs positions à l'écran sont relues une seule fois, pour que les collisions correspondent exactement à ce que le joueur voit ;
+3. la caméra fait défiler la page pour garder l'étape en cours visible ;
+4. la balle avance en plusieurs petits pas, pour ne jamais traverser une brique, et rebondit ;
+5. les effets visuels et le dessin sont mis à jour sur les deux canevas.
+
+
+7. LE SITE BOUTIQUE
+
+Le catalogue contient 26 produits répartis en 7 catégories : consoles, jeux vidéo, PC et composants, périphériques et accessoires, cartes et abonnements, mobilier et setup, produits dérivés. Les prix sont affichés en euros, au format de la langue choisie.
+
+Un filtre permet d'afficher une seule catégorie. Il est masqué pendant une partie, où tout le catalogue est affiché pour servir de niveau.
+
+Le panier s'ouvre dans une fenêtre. On peut y ajouter des produits, choisir une quantité de 1 à 99, retirer un produit, voir le total et confirmer une commande de démonstration. Aucun paiement réel n'est effectué. Le contenu du panier est conservé dans le navigateur.
+
+Le logo du site est la lettre G dessinée avec des briques turquoise, avec une balle orange qui sort de son ouverture, en rappel du casse-briques.
+
+
+8. LE JEU
+
+8.1. Les commandes
+
+- Déplacer la raquette : bouger la souris ou le doigt, ou utiliser les flèches gauche et droite (ou les touches A et D).
+- Lancer la balle : cliquer sur la page, ou appuyer sur Entrée ou sur la flèche du haut.
+- Mettre en pause ou reprendre : le bouton pause du HUD, ou les touches Espace, Échap ou P.
+
+8.2. Les réglages avant la partie
+
+Difficulté :
+- Chill : balle 35 % plus lente, raquette 45 % plus large ;
+- Normal : l'expérience prévue ;
+- Chaos : balle 65 % plus rapide, raquette 40 % plus petite.
+
+Vies : 1, 3 ou 5.
+Bonus : activés ou désactivés.
+Son : activé ou désactivé.
+
+8.3. Les trois étapes
+
+La page est découpée en trois étapes jouées l'une après l'autre. Quand une étape est terminée, la caméra descend automatiquement vers la suivante.
+
+- Étape 1, « The Hero » : la section du haut de la page (titre, texte, boutons, manette 3D), environ 8 éléments.
+- Étape 2, « The Gallery » : le catalogue (images et noms des produits), environ 56 éléments.
+- Étape 3, « The Finale » : le guide d'achat, les commandes de démonstration et le pied de page, environ 14 éléments.
+
+Pendant une étape, les éléments des autres étapes sont estompés, pour que le joueur voie clairement ce qu'il doit casser.
+
+8.4. Des briques vivantes
+
+Les éléments de la page ne restent pas immobiles : ils flottent et, selon le palier de difficulté, ils esquivent la balle. Chaque élément est relié à sa place par un ressort amorti. Quand la balle approche, elle le repousse, et l'élément anticipe la trajectoire de la balle de quelques images. Plus un élément est grand, plus il est lourd et lent à réagir.
+
+Le comportement des éléments suit cinq paliers :
+- Palier 0, « La page flotte » : lévitation douce, sans esquive ;
+- Palier 1, « Ils sentent la balle » : esquive légère quand la balle est proche ;
+- Palier 2, « Ils esquivent la balle » : esquive plus forte, avec une anticipation plus longue ;
+- Palier 3, « Ils lisent tes tirs » : les éléments sortent de la trajectoire de la balle ;
+- Palier 4, « Mode intouchable » : esquive maximale.
+
+Le palier dépend de l'étape et de la difficulté choisie. La dernière étape monte d'un cran supplémentaire :
+- en Chill : palier 0, puis 0, puis 2 ;
+- en Normal : palier 0, puis 1, puis 3 ;
+- en Chaos : palier 1, puis 2, puis 4.
+
+Un élément ne peut jamais fuir trop loin : sa distance de fuite est limitée pour qu'un tir bien centré le touche toujours, et il reste toujours à l'écran. Quand la balle s'approche d'un élément, son contour s'allume en rose.
+
+La page se défend aussi : quand il ne reste que 50 %, puis 20 % des éléments d'une étape, une onde de choc secoue les éléments restants, le message « La page riposte ! » s'affiche et leur esquive devient plus forte. La balle accélère également à chaque étape (7 % de plus) et à mesure que l'étape se vide (jusqu'à 30 % de plus).
+
+8.5. Les types de briques et les bonus
+
+- Brique normale : elle se casse en un seul coup.
+- Brique boss : elle a 3 points de vie (« CORE · 3 HP »). Un produit sur quatre du catalogue est un boss.
+- Brique multiball : elle peut lâcher le bonus MULTI-BALLE, qui ajoute deux balles.
+- Brique laser : elle peut lâcher le bonus RAQUETTE LARGE (pendant 10 secondes) ou le bonus LASER (pendant 8 secondes, la raquette tire des lasers).
+
+Pour profiter d'un bonus, le joueur doit l'attraper avec la raquette quand il tombe.
+
+8.6. Le score
+
+- Chaque élément rapporte ses propres points : par exemple 260 points pour le grand titre, 240 pour la manette 3D et 80 pour un petit libellé.
+- Le combo multiplie les points quand le joueur casse plusieurs briques sans que la balle retouche la raquette : multiplicateur 2 à partir de 2 briques, 3 à partir de 3 briques, 5 à partir de 5 briques.
+- Toucher un boss sans le détruire rapporte 25 points multipliés par le combo.
+- Terminer une étape rapporte un bonus de 250 points multiplié par le numéro de l'étape.
+
+L'écran de fin affiche le score final (avec un compteur animé), le pourcentage de la page détruit, le temps de jeu, le meilleur combo et le meilleur score. Un nouveau record est signalé. En cas de victoire, le joueur peut copier son score pour le partager.
+
+8.7. Le lancement : « Manette connectée »
+
+Quand le joueur lance une partie, une courte mise en scène d'environ deux secondes se déroule :
+
+1. Au début, un projecteur éclaire la manette 3D et le reste de la page s'assombrit. La manette accélère sa rotation et clignote trois fois, accompagnée de trois petits bips, comme une manette qu'on connecte à une console.
+2. Vers 0,8 seconde, la manette émet un éclat lumineux avec un carillon, et le message « Joueur 1 · Manette connectée » apparaît en haut de l'écran.
+3. À 0,9 seconde, une vague de lumière part de la manette et traverse l'écran en 1,1 seconde. Chaque élément touché par la vague s'allume d'un contour néon. Les éléments de l'étape en cours commencent à flotter au passage de la vague, les autres font un petit saut. Le fond de l'arène néon s'ouvre en cercle en même temps que la vague.
+4. Vers 2,3 secondes, la bannière de l'étape 1 s'affiche et la balle est prête à être lancée.
+
+Un premier clic pendant cette animation passe directement à la vague, un deuxième clic passe directement au lancement de la balle.
+
+8.8. L'arène néon
+
+Une fois la vague passée, le site prend l'apparence d'une arène :
+- un fond bleu nuit, avec une grille de points discrète et deux lueurs, l'une turquoise et l'autre violette, qui dérivent lentement ;
+- des particules de lumière qui montent doucement et scintillent, et une lueur au bas de l'écran ;
+- de petites étincelles néon laissées par la balle ;
+- les titres, boutons, cartes, le HUD et les menus en dégradé turquoise et violet ;
+- les écrans de réglages, de pause, de victoire et de défaite dans la même palette.
+
+L'arène reste affichée sous l'écran de fin, et disparaît quand le joueur revient au site.
+
+
+9. LA MANETTE 3D
+
+La manette de la page d'accueil est modélisée entièrement en code avec la bibliothèque three.js, sans aucun fichier 3D à télécharger.
+
+Sa construction :
+- le corps de la manette est obtenu en extrudant une silhouette dessinée avec des courbes de Bézier, avec des bords arrondis et lissés ;
+- elle comporte une croix directionnelle, des boutons, deux joysticks entourés d'anneaux lumineux, un pavé tactile, une barre de lumière, des gâchettes et des poignées ;
+- elle repose sur un socle holographique avec des anneaux néon, des arcs qui tournent, un faisceau de lumière, des particules qui montent et deux formes géométriques en fil de fer en orbite ;
+- les matériaux sont réalistes, avec un éclairage d'environnement, un vernis satiné et un rendu de couleurs de type cinéma.
+
+Son comportement :
+- elle tourne en continu, environ un tour toutes les dix secondes, et flotte doucement ;
+- l'utilisateur peut la faire tourner à la souris ou au doigt, en la faisant glisser ou en la lançant d'un geste rapide ;
+- elle penche légèrement vers le pointeur de la souris ;
+- ses néons suivent le thème : turquoise en thème sombre, turquoise plus foncé en thème clair, turquoise et violet dans l'arène ;
+- au lancement d'une partie, elle joue l'animation d'appairage (accélération, clignotements, éclat) ;
+- elle fait aussi partie du jeu : c'est une brique que le joueur peut casser.
+
+La manette est chargée après l'affichage de la page, pour que la bibliothèque 3D ne ralentisse pas l'ouverture du site. Si le navigateur ne gère pas la 3D (WebGL), une photo de produit la remplace.
+
+
+10. EFFETS VISUELS ET SONORES
+
+Effets dessinés sur le canevas :
+- des éclats de couleur quand une brique se casse, et de petites traînées quand une brique esquive rapidement ;
+- la vague de lumière du lancement, formée d'un anneau net et d'un halo flou ;
+- les particules d'ambiance de l'arène ;
+- une raquette en dégradé lumineux, une balle avec traînée et halo, et un anneau qui indique que la balle est prête à être lancée.
+
+Effets sur les éléments HTML :
+- à sa destruction, un élément saute, tourne et tombe en gardant l'élan qu'il avait en flottant ;
+- la page tremble légèrement à chaque impact ;
+- au début de chaque nouvelle partie, la page se reconstruit avec une animation.
+
+Sons, tous générés par le navigateur :
+- quand la balle touche la raquette ;
+- quand une brique se casse (le son devient plus aigu quand le combo augmente) ;
+- quand un bonus est ramassé ou qu'une étape est terminée ;
+- quand un boss est touché ou qu'une vie est perdue ;
+- pendant l'appairage de la manette (trois bips et un carillon) ;
+- au départ de la vague de lumière.
+
+
+11. LANGUES, THÈMES ET ACCESSIBILITÉ
+
+Langues : le site et le jeu sont entièrement traduits en anglais, en français et en arabe. En arabe, la page passe en lecture de droite à gauche, y compris la barre de progression et les interrupteurs des menus.
+
+Thèmes : le site propose un thème sombre et un thème clair. Une partie se joue toujours en thème sombre.
+
+Mouvement réduit : si le système de l'utilisateur demande de réduire les animations, l'introduction, le flottement des éléments, les secousses et les effets d'ambiance sont désactivés. Le jeu reste entièrement jouable.
+
+Clavier : le jeu se joue entièrement au clavier. Les menus sont des boîtes de dialogue accessibles, avec le focus placé sur le bouton principal, et la touche Échap ferme le menu de réglages.
+
+Lecteurs d'écran : les canevas sont ignorés par les lecteurs d'écran, les bannières d'étape et le message « Manette connectée » sont annoncés, et la manette 3D possède une description textuelle.
+
+Pause automatique : le jeu se met en pause quand l'utilisateur change d'onglet.
+
+
+12. PERFORMANCES
+
+Le jeu anime des dizaines d'éléments HTML en même temps qu'une scène 3D. Plusieurs optimisations le gardent fluide, avec environ 55 images par seconde mesurées pendant une partie :
+
+- L'état du jeu est gardé hors de React, donc la boucle de jeu ne provoque pas de rendus React à chaque image.
+- Les positions des éléments sont d'abord toutes écrites, puis relues une seule fois par image, ce qui évite des recalculs répétés de la mise en page.
+- Les effets flous sont dessinés sur un canevas à moitié de résolution : la différence est invisible à l'œil, mais il y a quatre fois moins de pixels à dessiner. La résolution du canevas net est limitée à 1,5 fois celle de l'écran.
+- Les lueurs sont des images pré-dessinées au lieu de dégradés recalculés pour chaque particule, et les particules de même couleur sont dessinées ensemble.
+- Le nombre de particules est plafonné.
+- Pendant une partie, la manette 3D passe en résolution normale et à 30 images par seconde (sauf pendant l'appairage). Elle ne se dessine plus quand elle est hors de l'écran, quand l'onglet est caché ou quand elle a été cassée.
+- Les éléments hors de l'écran sont ignorés par les animations de la vague.
+- La bibliothèque 3D est chargée à la demande, après le premier affichage.
+
+
+13. DONNÉES ENREGISTRÉES DANS LE NAVIGATEUR
+
+Toutes les données sont stockées localement dans le navigateur (localStorage). Rien n'est envoyé à un serveur.
+- casse-settings : les réglages du jeu (difficulté, vies, bonus, son) ;
+- casse-best : le meilleur score ;
+- casse-site-cart-v1 : le contenu du panier.
+
+Ces noms gardent l'ancien nom du projet pour ne pas effacer les données déjà enregistrées par les utilisateurs.
+
+
+14. HISTORIQUE DES ÉVOLUTIONS
+
+Le projet a évolué par étapes successives :
+
+1. Site de départ : une boutique avec un casse-briques simple sur les éléments de la page.
+2. Éléments flottants : les éléments lévitent et s'écartent de la balle, grâce à une physique à ressorts et à l'anticipation de la trajectoire.
+3. Difficulté progressive : cinq paliers de comportement, combinés aux trois niveaux de difficulté, pour que chaque étape soit plus difficile que la précédente.
+4. Grand effet de lancement : une première version avec un météore et un champ de bataille (feu, fumée, braises). Elle a ensuite été optimisée, en passant de 26 à 52 images par seconde au moment de l'explosion.
+5. Écrans de fin aux couleurs du jeu.
+6. Manette 3D qui tourne, à la place de l'ancienne carte produit de la page d'accueil.
+7. Nouveau lancement « Manette connectée » et arène néon : le thème du feu a été entièrement remplacé par une ambiance turquoise et violette, assortie à la manette.
+8. Nouveau nom, GameStore, avec un logo en briques en forme de G.
+9. Passage de quatre à trois étapes : le guide d'achat et les commandes de démonstration forment désormais une seule étape finale.
+
+
+15. LIMITES ET PISTES D'AMÉLIORATION
+
+Limites actuelles :
+- Il n'y a ni vrai paiement ni serveur : la commande est une démonstration, et le panier reste dans le navigateur.
+- Il n'y a pas de tests automatisés : la vérification se fait par le contrôle des types TypeScript et en jouant.
+- Le jeu est pensé pour un écran d'ordinateur. Il fonctionne au doigt sur mobile, mais l'espace de jeu y est plus petit.
+- Quelques textes inutilisés du fichier i18n.ts mentionnent encore l'ancien nom du projet.
+
+Pistes d'amélioration :
+- un tableau des meilleurs scores en ligne ;
+- de nouveaux types de briques ;
+- la sauvegarde de la progression ;
+- une vraie intégration de paiement.

@@ -1,12 +1,12 @@
-// The hero's rotating 3D game controller on a holographic pedestal, modelled entirely in code with
-// three.js (no model file to download). HeroPad loads this module lazily, so three.js never delays
+// The hero's rotating 3D model of a domed museum on a holographic pedestal, modelled entirely in code with
+// three.js (no model file to download). HeroMuseum loads this module lazily, so three.js never delays
 // the first paint. Neon follows the site: teal on dark, deeper teal on light, teal + violet in the game's arena.
-// When a run starts the game fires `cs:pair` and the controller plays a pairing sequence (spin-up, blinks, flare).
+// When a run starts the game fires `cs:pair` and the museum plays its opening sequence (spin-up, blinks, flare).
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
-export type PadScene = { dispose(): void };
+export type MuseumScene = { dispose(): void };
 
 const PALETTES = {
   dark: { neon: '#3ee6d3', soft: '#9af7ec' },
@@ -16,24 +16,6 @@ const PALETTES = {
 const AUTO_SPIN = .62; // rad/s: one full turn every ~10 s
 const TAU = Math.PI * 2;
 
-// Controller silhouette seen from the front. Right half as cubic segments, mirrored for the left.
-function padShape() {
-  const start = [0, .66];
-  const right = [
-    [.3, .66, .45, .66, .62, .66],
-    [.85, .66, .95, .8, 1.22, .8],         // shoulder
-    [1.52, .8, 1.66, .62, 1.7, .3],
-    [1.76, -.1, 1.86, -.62, 1.7, -.92],    // outer grip
-    [1.58, -1.14, 1.26, -1.14, 1.12, -.9], // grip tip
-    [1, -.7, .9, -.42, .62, -.36],         // inner grip
-    [.4, -.31, .2, -.34, 0, -.34],
-  ];
-  const s = new THREE.Shape(); s.moveTo(start[0], start[1]);
-  for (const [a, b, c, d, x, y] of right) s.bezierCurveTo(a, b, c, d, x, y);
-  const ends = [start, ...right.map(r => [r[4], r[5]])];
-  for (let i = right.length - 1; i >= 0; i--) { const [a, b, c, d] = right[i]; s.bezierCurveTo(-c, d, -a, b, -ends[i][0], ends[i][1]); }
-  return s;
-}
 function roundRect(w: number, h: number, r: number) {
   const s = new THREE.Shape(), x = -w / 2, y = -h / 2;
   s.moveTo(x + r, y); s.lineTo(x + w - r, y); s.quadraticCurveTo(x + w, y, x + w, y + r); s.lineTo(x + w, y + h - r);
@@ -41,12 +23,7 @@ function roundRect(w: number, h: number, r: number) {
   s.lineTo(x, y + r); s.quadraticCurveTo(x, y, x + r, y);
   return s;
 }
-function crossShape(a: number, l: number) {
-  const s = new THREE.Shape(), p = [[-a, l], [a, l], [a, a], [l, a], [l, -a], [a, -a], [a, -l], [-a, -l], [-a, -a], [-l, -a], [-l, a], [-a, a]];
-  s.moveTo(p[0][0], p[0][1]); for (const [x, y] of p.slice(1)) s.lineTo(x, y); s.closePath();
-  return s;
-}
-// Extruded and centred on z, with the bevel smoothed (merged vertices) so the plastic reads as one moulded piece.
+// Extruded and centred on z, with the bevel smoothed (merged vertices) so each part reads as one moulded piece.
 function smoothExtrude(shape: THREE.Shape, depth: number, bevel: number, bevelSize = bevel, curveSegments = 24) {
   let g: THREE.BufferGeometry = new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: true, bevelThickness: bevel, bevelSize, bevelSegments: 6, curveSegments });
   g.deleteAttribute('uv'); g.deleteAttribute('normal');
@@ -59,7 +36,7 @@ function canvasTexture(w: number, h: number, paint: (x: CanvasRenderingContext2D
   return t;
 }
 
-export function mountPad(host: HTMLElement): PadScene | null {
+export function mountMuseum(host: HTMLElement): MuseumScene | null {
   let renderer: THREE.WebGLRenderer;
   try { renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true }); } catch { return null; }
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75));
@@ -108,61 +85,164 @@ export function mountPad(host: HTMLElement): PadScene | null {
     (soft ? softColors : neonColors).push(m.color); return m;
   };
 
-  // ---------- the controller ----------
-  const aim = new THREE.Group(), spin = new THREE.Group(), pad = new THREE.Group();
-  scene.add(aim); aim.add(spin); spin.add(pad);
-  pad.rotation.x = -.32; // face tilted up toward the viewer
-  const outline = padShape();
-  add(pad, smoothExtrude(outline, .36, .16, .13, 40), body);
-  const F = .34; // front face
-  const L = -1, R = 1, Y = .18;
-  // D-pad on a rubber well
-  add(pad, disc(.33, .04, 48), rubber, L, Y, F);
-  add(pad, smoothExtrude(crossShape(.075, .23), .05, .02, .02, 4), neonSoft, L, Y, F + .04);
-  // Face buttons
-  add(pad, disc(.33, .04, 48), rubber, R, Y, F);
-  for (const [dx, dy] of [[0, .17], [.17, 0], [0, -.17], [-.17, 0]]) add(pad, disc(.078, .08, 28), neon, R + dx, Y + dy, F + .04);
-  // Thumbsticks
-  for (const sx of [-.5, .5]) {
-    add(pad, disc(.23, .05, 40), metal, sx, -.22, F);
-    add(pad, disc(.1, .12, 20), rubber, sx, -.22, F + .07);
-    add(pad, new THREE.CylinderGeometry(.165, .15, .07, 40).rotateX(Math.PI / 2), rubber, sx, -.22, F + .15);
-    add(pad, new THREE.TorusGeometry(.15, .016, 10, 48), neon, sx, -.22, F + .19);
-    glow(pad, false, sx, -.22, F + .22, .55, .3);
-  }
-  // Touchpad, light bar, home and option buttons
-  add(pad, smoothExtrude(roundRect(.7, .36, .07), .02, .015), glass, 0, .36, F + .01);
-  add(pad, new THREE.BoxGeometry(.46, .018, .02), neon, 0, .13, F + .01);
-  add(pad, disc(.055, .05, 24), neonSoft, 0, -.04, F + .02);
-  for (const sx of [-.48, .48]) add(pad, new THREE.CapsuleGeometry(.024, .07, 4, 10), neonSoft, sx, .45, F + .01).rotation.z = Math.PI / 2;
-  // Neon slashes on the grips
-  for (const s of [-1, 1]) add(pad, new THREE.CapsuleGeometry(.018, .3, 4, 8), neon, s * 1.4, -.56, F - .01).rotation.z = s * .35;
-  // Shoulder bumpers with a lit edge
-  const bumper = smoothExtrude(roundRect(.6, .16, .07), .42, .03);
+  // ---------- the museum model ----------
+  // A neoclassical museum as an architect's maquette: a two-storey hall with lit windows, a six-column
+  // portico under a pediment pierced by an oculus, glass barrel vaults over both wings, a glass dome
+  // over the centre, every edge traced in neon. Two holographic panels float beside it.
+  const aim = new THREE.Group(), spin = new THREE.Group(), model = new THREE.Group();
+  scene.add(aim); aim.add(spin); spin.add(model);
+  model.rotation.x = .1; // roof tipped a little toward the viewer
+  model.scale.setScalar(.9); model.position.set(0, -.93, -.25); // footprint centred on the spin axis
+  const box = (w: number, h: number, d: number) => new THREE.BoxGeometry(w, h, d);
+  // A straight neon tube between two points.
+  const rod = (parent: THREE.Object3D, mat: THREE.Material, a: THREE.Vector3, b: THREE.Vector3, r = .014) => {
+    const m = add(parent, new THREE.CylinderGeometry(r, r, a.distanceTo(b), 8), mat);
+    m.position.copy(a).add(b).multiplyScalar(.5);
+    m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), b.clone().sub(a).normalize());
+    return m;
+  };
+  const v = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
+  const loop = (mat: THREE.Material, pts: THREE.Vector3[], r?: number) => pts.forEach((p, i) => rod(model, mat, p, pts[(i + 1) % pts.length], r));
+  // Many copies of one small part (windows, balusters) drawn in a single call.
+  const many = (geo: THREE.BufferGeometry, mat: THREE.Material, spots: [number, number, number, number][]) => {
+    const m = new THREE.InstancedMesh(geo, mat, spots.length), o = new THREE.Object3D();
+    spots.forEach(([x, y, z, ry], i) => { o.position.set(x, y, z); o.rotation.set(0, ry, 0); o.updateMatrix(); m.setMatrixAt(i, o.matrix); });
+    model.add(m); return m;
+  };
+  const arch = (w: number, h: number) => { // a window or door with a round head, standing on its sill
+    const s = new THREE.Shape(); s.moveTo(-w / 2, 0); s.lineTo(w / 2, 0); s.lineTo(w / 2, h - w / 2);
+    s.absarc(0, h - w / 2, w / 2, 0, Math.PI, false); s.lineTo(-w / 2, 0);
+    return new THREE.ShapeGeometry(s, 12);
+  };
+  const lit = new THREE.MeshStandardMaterial({ color: '#06090c', emissiveIntensity: 1.25, roughness: .55 }); // lit windows
+  softColors.push(lit.emissive);
+  const pane = new THREE.MeshPhysicalMaterial({ color: '#15434b', roughness: .06, metalness: .3, clearcoat: 1, transparent: true, opacity: .42, side: THREE.DoubleSide, depthWrite: false });
+  const haze = additive(false, { opacity: .1 }); // the light caught inside the glass
+
+  const CW = 1.3, CD = 1.5, CH = 1.15; // central hall
+  const WW = 1.05, WD = 1.3, WH = 1.0, WX = CW / 2 + WW / 2; // wings
+  const BAND = .5, F = CD / 2; // storey line, hall front
+  // Plinth, edged in light.
+  add(model, box(3.85, .12, 2.55), metal, 0, -.06, .275);
+  loop(neon, [v(-1.925, 0, -1), v(1.925, 0, -1), v(1.925, 0, 1.55), v(-1.925, 0, 1.55)]);
+  // The hall and its wings, with a cornice at each storey.
+  add(model, box(CW, CH, CD), body, 0, CH / 2, 0);
+  add(model, box(CW + .04, .04, CD + .04), shell, 0, BAND, 0);
+  add(model, box(CW + .08, .06, CD + .08), shell, 0, CH + .03, 0);
+  const archWin: [number, number, number, number][] = [], rectWin: [number, number, number, number][] = [];
+  const pil: [number, number, number, number][] = [], post: [number, number, number, number][] = [];
+  const railY = WH + .06 + .075;
   for (const s of [-1, 1]) {
-    add(pad, bumper, shell, s * 1.15, .86, 0).rotation.z = -s * .08;
-    add(pad, new THREE.BoxGeometry(.4, .02, .02), neon, s * 1.15, .86, .25).rotation.z = -s * .08;
+    const cx = s * WX, out = s * (WX + WW / 2);
+    add(model, box(WW, WH, WD), body, cx, WH / 2, 0);
+    add(model, box(WW + .04, .04, WD + .04), shell, cx, BAND, 0);
+    add(model, box(WW + .08, .06, WD + .08), shell, cx, WH + .03, 0);
+    for (const z of [WD / 2 + .045, -WD / 2 - .045]) {
+      rod(model, neon, v(cx - WW / 2 - .04, WH + .06, z), v(cx + WW / 2 + .04, WH + .06, z), .012);
+      rod(model, neonSoft, v(cx - WW / 2 - .02, BAND, z - Math.sign(z) * .02), v(cx + WW / 2 + .02, BAND, z - Math.sign(z) * .02), .008);
+    }
+    rod(model, neon, v(out + s * .045, WH + .06, -WD / 2 - .04), v(out + s * .045, WH + .06, WD / 2 + .04), .012);
+    // Windows: round-headed below, square above, on the front, back and outer side.
+    for (const dx of [-.36, -.12, .12, .36]) for (const [z, ry] of [[WD / 2 + .003, 0], [-WD / 2 - .003, Math.PI]]) {
+      archWin.push([cx + dx, .1, z, ry]); rectWin.push([cx + dx, .72, z, ry]);
+    }
+    for (const dz of [-.36, 0, .36]) { archWin.push([out + s * .003, .1, dz, s * Math.PI / 2]); rectWin.push([out + s * .003, .72, dz, s * Math.PI / 2]); }
+    for (const dx of [-.48, -.24, 0, .24, .48]) for (const z of [WD / 2 + .015, -WD / 2 - .015]) pil.push([cx + dx, WH / 2, z, 0]);
+    // A balustrade around the roof.
+    for (const z of [WD / 2 - .02, -WD / 2 + .02]) {
+      add(model, box(WW, .025, .035), shell, cx, railY + .04, z);
+      for (let x = -WW / 2 + .04; x <= WW / 2 - .03; x += .075) post.push([cx + x, railY, z, 0]);
+    }
+    add(model, box(.035, .025, WD - .04), shell, out - s * .02, railY + .04, 0);
+    for (let z = -WD / 2 + .1; z <= WD / 2 - .09; z += .075) post.push([out - s * .02, railY, z, 0]);
+    // A glass barrel vault along the wing, ribbed, with a neon ridge.
+    const R = .34, L = WW - .2, vy = WH + .06;
+    add(model, new THREE.CylinderGeometry(R, R, L, 32, 1, true, 0, Math.PI).rotateZ(Math.PI / 2), pane, cx, vy, 0);
+    add(model, new THREE.CylinderGeometry(R - .02, R - .02, L, 24, 1, true, 0, Math.PI).rotateZ(Math.PI / 2), haze, cx, vy, 0);
+    for (const e of [-1, 1]) add(model, new THREE.CircleGeometry(R, 24, 0, Math.PI).rotateY(Math.PI / 2), pane, cx + e * L / 2, vy, 0);
+    for (let k = 0; k < 5; k++) add(model, new THREE.TorusGeometry(R + .004, k % 4 ? .008 : .013, 6, 28, Math.PI).rotateY(Math.PI / 2), k % 4 ? metal : neon, cx - L / 2 + k * L / 4, vy, 0);
+    rod(model, neon, v(cx - L / 2, vy + R + .006, 0), v(cx + L / 2, vy + R + .006, 0), .01);
+    for (const z of [-R, R]) rod(model, neonSoft, v(cx - L / 2, vy + .004, z), v(cx + L / 2, vy + .004, z), .009);
   }
-  // Rear triggers (L2/R2) curling down behind the bumpers, and back paddles with a lit strip
-  const trigger = smoothExtrude(roundRect(.46, .34, .13), .16, .05);
-  for (const s of [-1, 1]) {
-    const tr = add(pad, trigger, shell, s * 1.13, .74, -.36); tr.rotation.set(-.55, 0, -s * .08);
-    add(pad, new THREE.CapsuleGeometry(.016, .34, 4, 8), neon, s * 1.36, -.5, -F + .01).rotation.z = -s * .35;
+  for (const dx of [-.42, -.14, .14, .42]) { archWin.push([dx, .1, -F - .003, Math.PI]); rectWin.push([dx, .72, -F - .003, Math.PI]); }
+  many(arch(.12, .25), lit, archWin);
+  many(new THREE.PlaneGeometry(.12, .15), lit, rectWin);
+  many(box(.045, WH - .08, .03), shell, pil);
+  many(new THREE.CylinderGeometry(.012, .016, .075, 8), shell, post);
+  // The lit door at the back of the portico.
+  add(model, arch(.3, .52), neonSoft, 0, .1, F + .004);
+  add(model, box(.38, .05, .04), metal, 0, .64, F + .02);
+
+  // The portico: a raised floor, a step, six columns, the entablature and the pediment with its oculus.
+  const PZ = 1.03, PD = .56, colH = .92;
+  add(model, box(1.46, .1, PD), shell, 0, .05, PZ);
+  add(model, box(1.56, .05, .12), metal, 0, .025, PZ + PD / 2 + .06);
+  rod(model, neonSoft, v(-.73, .1, PZ + PD / 2 + .005), v(.73, .1, PZ + PD / 2 + .005), .009);
+  const col = new THREE.CylinderGeometry(.044, .052, colH, 20), cap = box(.12, .05, .12), foot = new THREE.CylinderGeometry(.07, .07, .04, 20), ring = new THREE.TorusGeometry(.054, .01, 8, 24).rotateX(Math.PI / 2);
+  for (let i = 0; i < 6; i++) {
+    const x = -.6 + i * .24, z = PZ + .18;
+    add(model, foot, metal, x, .12, z); add(model, col, shell, x, .1 + colH / 2, z);
+    add(model, ring, neon, x, .1 + colH - .05, z); add(model, cap, metal, x, .1 + colH + .025, z);
   }
-  // A glowing seam all around the waist (the outline pushed out to where the bevel bulges)
-  const pts = outline.getSpacedPoints(240); pts.pop();
-  const seam = pts.map((p, i) => {
-    const a = pts[(i - 1 + pts.length) % pts.length], b = pts[(i + 1) % pts.length], tx = b.x - a.x, ty = b.y - a.y, l = Math.hypot(tx, ty) || 1;
-    return new THREE.Vector3(p.x - ty / l * .135, p.y + tx / l * .135, 0);
-  });
-  add(pad, new THREE.TubeGeometry(new THREE.CatmullRomCurve3(seam, true), 360, .016, 6, true), neon);
-  // The site's mark on the back, for when it turns around
-  add(pad, new THREE.TorusGeometry(.17, .015, 10, 48), neon, 0, .12, -F - .01);
-  add(pad, smoothExtrude(roundRect(.13, .13, .03), .02, .01), neonSoft, 0, .12, -F - .01).rotation.z = Math.PI / 4;
-  // Glows on the lit parts
-  const padGlows = [glow(pad, true, L, Y, F + .12, .95, .3), glow(pad, false, R, Y, F + .12, .95, .38), glow(pad, false, 0, .13, F + .06, .7, .28)];
-  const padGlowBase = padGlows.map(g => g.material.opacity);
+  const ent = .1 + colH + .05;
+  add(model, box(1.46, .12, PD), body, 0, ent + .06, PZ);
+  const front = PZ + PD / 2 + .02;
+  rod(model, neonSoft, v(-.73, ent, front), v(.73, ent, front), .01);
+  const pedY = ent + .12, half = .76, ridge = .34;
+  const gable = new THREE.Shape(); gable.moveTo(-half, 0); gable.lineTo(half, 0); gable.lineTo(0, ridge); gable.closePath();
+  add(model, smoothExtrude(gable, PD, .015, .015, 1), shell, 0, pedY, PZ);
+  loop(neon, [v(-half, pedY, front), v(half, pedY, front), v(0, pedY + ridge, front)]);
+  const ocY = pedY + .14;
+  add(model, new THREE.TorusGeometry(.075, .015, 10, 40), neon, 0, ocY, front);
+  add(model, new THREE.CircleGeometry(.062, 32), neonSoft, 0, ocY, front - .006);
+
+  // The dome: a drum ringed with windows, a ribbed glass shell, a lantern with a light on top.
+  const dy = CH + .06, drumH = .24, DR = .48;
+  add(model, new THREE.CylinderGeometry(DR + .02, DR + .04, drumH, 48), body, 0, dy + drumH / 2, 0);
+  const drumWin: [number, number, number, number][] = [];
+  for (let k = 0; k < 16; k++) { const a = k * TAU / 16; drumWin.push([Math.sin(a) * (DR + .045), dy + .06, Math.cos(a) * (DR + .045), a]); }
+  many(arch(.06, .13), lit, drumWin);
+  const top = dy + drumH;
+  add(model, new THREE.TorusGeometry(DR + .03, .016, 8, 72).rotateX(Math.PI / 2), neon, 0, top, 0);
+  add(model, new THREE.SphereGeometry(DR, 48, 24, 0, TAU, 0, Math.PI / 2), pane, 0, top, 0);
+  add(model, new THREE.SphereGeometry(DR - .03, 32, 16, 0, TAU, 0, Math.PI / 2), haze, 0, top, 0);
+  for (let k = 0; k < 12; k++) add(model, new THREE.TorusGeometry(DR + .004, .009, 6, 20, Math.PI / 2), k % 3 ? metal : neonSoft, 0, top, 0).rotation.y = k * TAU / 12;
+  add(model, new THREE.TorusGeometry(DR * Math.cos(.7) + .004, .008, 6, 48).rotateX(Math.PI / 2), neonSoft, 0, top + DR * Math.sin(.7), 0);
+  const lan = top + DR - .02;
+  add(model, new THREE.CylinderGeometry(.07, .08, .12, 20), shell, 0, lan + .06, 0);
+  add(model, new THREE.TorusGeometry(.08, .01, 8, 28).rotateX(Math.PI / 2), neon, 0, lan + .12, 0);
+  add(model, new THREE.SphereGeometry(.075, 20, 10, 0, TAU, 0, Math.PI / 2), metal, 0, lan + .12, 0);
+  add(model, new THREE.SphereGeometry(.024, 12, 8), neon, 0, lan + .22, 0);
+
+  // Glows on the lit parts: the door, the dome, the oculus, the lantern, both vaults.
+  const modelGlows = [
+    glow(model, true, 0, .34, F + .12, 1, .34), glow(model, false, 0, top + .18, 0, 1.6, .32),
+    glow(model, false, 0, ocY, front + .06, .45, .4), glow(model, false, 0, lan + .22, 0, .4, .45),
+    glow(model, true, -WX, WH + .2, 0, 1.1, .16), glow(model, true, WX, WH + .2, 0, 1.1, .16),
+  ];
+  const modelGlowBase = modelGlows.map(g => g.material.opacity);
   const aura = glow(scene, false, 0, -.25, -1.6, 5.4, .14); // soft halo behind the whole thing
+
+  // Two holographic panels floating beside the museum, facing the visitor (they do not turn with it).
+  const panelTex = canvasTexture(256, 192, x => {
+    x.strokeStyle = 'rgba(255,255,255,.22)'; x.lineWidth = 1;
+    for (let i = 16; i < 256; i += 16) { x.beginPath(); x.moveTo(i, 6); x.lineTo(i, 186); x.stroke(); }
+    for (let j = 16; j < 192; j += 16) { x.beginPath(); x.moveTo(6, j); x.lineTo(250, j); x.stroke(); }
+    x.strokeStyle = 'rgba(255,255,255,.95)'; x.lineWidth = 3; x.strokeRect(4, 4, 248, 184);
+    x.fillStyle = 'rgba(255,255,255,.85)';
+    [.8, .55, .7, .4].forEach((w, i) => x.fillRect(20, 24 + i * 16, 110 * w, 6));
+    x.lineWidth = 3; x.beginPath();
+    [150, 128, 136, 104, 112, 84, 92, 60].forEach((y, i) => (i ? x.lineTo(20 + i * 31, y) : x.moveTo(20, y))); x.stroke();
+    x.beginPath(); x.arc(206, 46, 22, -Math.PI / 2, Math.PI * .9); x.stroke();
+  });
+  const panels = [
+    { pos: v(-1.95, .45, .35), ry: .4, size: .72, phase: 0 },
+    { pos: v(1.98, -.15, .3), ry: -.4, size: .58, phase: 1.7 },
+  ].map(p => {
+    const m = add(aim, new THREE.PlaneGeometry(p.size, p.size * .75), additive(false, { map: panelTex, opacity: .7, side: THREE.DoubleSide }), p.pos.x, p.pos.y, p.pos.z);
+    m.rotation.y = p.ry; m.renderOrder = 5;
+    return { ...p, mesh: m };
+  });
 
   // ---------- holographic pedestal ----------
   const base = new THREE.Group(); base.position.y = -2; scene.add(base);
@@ -233,7 +313,7 @@ export function mountPad(host: HTMLElement): PadScene | null {
     camera.position.set(0, look.y + d * .16, d); camera.lookAt(look); camera.updateProjectionMatrix(); dirty = true;
   };
   const ro = new ResizeObserver(fit); ro.observe(host); fit();
-  // During a run the controller is one brick among many and the game needs the GPU:
+  // During a run the museum is one brick among many and the game needs the GPU:
   // drop to 1x resolution and 30 fps there (except while it pairs), full quality on the normal site.
   let lean = false;
   const setLean = () => {
@@ -261,7 +341,7 @@ export function mountPad(host: HTMLElement): PadScene | null {
   const onLeave = () => { if (!dragging) { px = 0; py = 0; } };
   canvas.addEventListener('pointerdown', onDown); canvas.addEventListener('pointermove', onMove);
   canvas.addEventListener('pointerup', onUp); canvas.addEventListener('pointercancel', onUp); canvas.addEventListener('pointerleave', onLeave);
-  // Pairing: the game starts a run. Timeline (s): searching 0-.82 (spins up, three blinks), connected at .82 (flare).
+  // Opening: the game starts a run. Timeline (s): searching 0-.82 (spins up, three blinks), connected at .82 (flare).
   let pairAt = -1;
   const onPair = () => { if (!reduced) { pairAt = performance.now(); dirty = true; } };
   window.addEventListener('cs:pair', onPair);
@@ -294,7 +374,7 @@ export function mountPad(host: HTMLElement): PadScene | null {
     spin.rotation.y = angle;
     const bob = reduced ? 0 : .08 * Math.sin(t * 1.5);
     spin.position.y = bob;
-    pad.rotation.z = reduced ? 0 : .05 * Math.sin(t * .9);
+    model.rotation.z = reduced ? 0 : .04 * Math.sin(t * .9);
     aim.rotation.x += (py * .16 - aim.rotation.x) * k; aim.rotation.z += (-px * .1 - aim.rotation.z) * k;
     shadow.scale.setScalar(1 - bob * 1.2); (shadow.material as THREE.MeshBasicMaterial).opacity = .55 - bob * .8;
     arcs.rotation.y = t * .45;
@@ -303,7 +383,13 @@ export function mountPad(host: HTMLElement): PadScene | null {
     const flare = pairing && !searching ? 3 * Math.exp(-(p - .82) * 3.4) : 0;
     neon.emissiveIntensity = (2.3 + (reduced ? 0 : .35 * Math.sin(t * 2.2))) * blink + flare * 2;
     neonSoft.emissiveIntensity = 1.7 * blink + flare * 1.5;
-    padGlows.forEach((g, i) => { g.material.opacity = padGlowBase[i] * blink * (1 + flare * .7); });
+    modelGlows.forEach((g, i) => { g.material.opacity = modelGlowBase[i] * blink * (1 + flare * .7); });
+    lit.emissiveIntensity = 1.25 * blink + flare * 1.2;
+    haze.opacity = .1 * blink + flare * .08;
+    for (const p of panels) {
+      p.mesh.position.y = p.pos.y + (reduced ? 0 : .06 * Math.sin(t * 1.2 + p.phase));
+      (p.mesh.material as THREE.MeshBasicMaterial).opacity = (.62 + (reduced ? 0 : .08 * Math.sin(t * 3 + p.phase))) * blink + flare * .3;
+    }
     under.intensity = 7 * blink + flare * 6;
     (aura.material as THREE.SpriteMaterial).opacity = (.14 + (reduced ? 0 : .04 * Math.sin(t * 1.3))) * blink + flare * .12;
     aura.scale.setScalar(5.4 * (1 + flare * .1));
@@ -329,7 +415,7 @@ export function mountPad(host: HTMLElement): PadScene | null {
         r.geometry?.dispose();
         for (const m of Array.isArray(r.material) ? r.material : r.material ? [r.material] : []) m.dispose();
       });
-      glowTex.dispose(); fadeTex.dispose(); env.dispose(); pmrem.dispose();
+      glowTex.dispose(); fadeTex.dispose(); panelTex.dispose(); env.dispose(); pmrem.dispose();
       renderer.dispose(); renderer.forceContextLoss(); canvas.remove();
     },
   };

@@ -536,13 +536,97 @@ main[data-theme="light"] .lang-switch button[aria-pressed="true"]{background:#0b
 @media(max-width:767px){.brandak-nav{min-height:56px;flex-wrap:nowrap;padding-block:8px}.brandak-nav-actions{width:auto;margin-left:auto;flex-wrap:nowrap;gap:6px}}
 @media(max-width:380px){.brandak-nav .brandak-wordmark span{display:none}}
 
-.store-product { display:grid; justify-items:center; gap:6px; margin-top:6px }
-.store-cart { margin:auto; color:#f5f2ff; max-height:85vh; overflow:auto }
-.store-cart::backdrop { background:#08070dbb; backdrop-filter:blur(4px) }
-.store-cart ul { padding:0; list-style:none }
-.store-cart li { display:flex; flex-wrap:wrap; justify-content:space-between; gap:8px; padding:12px 0; border-bottom:1px solid #75648655 }
-.store-quantity { display:flex; align-items:center; gap:10px; width:100% }
-.store-quantity button { padding:3px 9px; border:1px solid #817591; border-radius:6px }
-.catalog-filter {display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:10px;margin:0 auto 24px}
-.catalog-filter label {font-size:14px;font-weight:700}
-.catalog-filter select {max-width:100%}
+
+/* Musée 2046: each exhibit is a vitrine card holding its year; the caption below tells the story. */
+.sr-only{position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.museum-room{scroll-margin-top:70px}
+.museum-exhibit{position:relative;width:min(100%,300px);height:100%;display:flex;flex-direction:column;justify-content:space-between;padding:20px 22px;border:1px solid #2a6e67;border-radius:16px;background:radial-gradient(ellipse 80% 60% at 50% 100%,#0da99f33,transparent 70%),linear-gradient(160deg,#0f2a2b,#0a1a1c 70%);box-shadow:inset 0 1px 0 #ffffff12,0 14px 28px #0006;overflow:hidden}
+.museum-exhibit::before{content:"";position:absolute;inset:12px;border:1px dashed #3ee6d32e;border-radius:10px;pointer-events:none}
+.museum-exhibit-tag{position:relative;align-self:flex-start;padding:5px 9px;border:1px solid #3ee6d355;border-radius:999px;color:#7fe9dc;font:700 9px 'DM Mono';letter-spacing:1px;text-transform:uppercase}
+.museum-exhibit-year{position:relative;font:700 clamp(56px,7vw,84px)/.9 'Space Grotesk';letter-spacing:-3px;color:#effaf8;text-shadow:0 0 34px #3ee6d355}
+.museum-exhibit-room{position:relative;color:#7fa7a3;font:500 9px 'DM Mono';letter-spacing:1.2px}
+.museum-room[data-fiction] .museum-exhibit{border-style:dashed;border-color:#7c6bd6;background:radial-gradient(ellipse 80% 60% at 50% 100%,#a78bfa30,transparent 70%),linear-gradient(160deg,#1b1934,#0e0f22 70%)}
+.museum-room[data-fiction] .museum-exhibit-tag{border-color:#a78bfa66;color:#c9b8ff}
+.museum-room[data-fiction] .museum-exhibit-year{color:#ece6ff;text-shadow:0 0 34px #a78bfa66;filter:blur(.3px)}
+.museum-fiction{display:inline-block;margin-top:12px;padding:6px 11px;border:1px dashed #a78bfa88;border-radius:999px;color:#c9b8ff;font:700 9px 'DM Mono';letter-spacing:1px}
+.museum-exhibit-text{display:block;max-width:300px;margin:6px auto 0;color:#9fb5b4;font:400 12px/1.6 'DM Sans',sans-serif}
+.museum-ticket{display:grid;place-content:center;gap:2px;text-align:center;color:#072f30}
+.museum-ticket b{font:700 30px/1 'Space Grotesk';letter-spacing:-1px}
+.museum-ticket small{font:700 8px 'DM Mono';letter-spacing:1px}
+.museum-fallback{fill:#3ee6d3;opacity:.85;filter:drop-shadow(0 0 18px #3ee6d388)}
+main[data-theme="light"] .museum-exhibit{border-color:#9fd6cf;background:radial-gradient(ellipse 80% 60% at 50% 100%,#0da99f22,transparent 70%),linear-gradient(160deg,#ffffff,#e6f6f3 70%);box-shadow:inset 0 1px 0 #fff,0 14px 28px #153b3518}
+main[data-theme="light"] .museum-exhibit-year{color:#0b3438;text-shadow:none}
+main[data-theme="light"] .museum-exhibit-tag{color:#11756d;border-color:#11756d55}
+main[data-theme="light"] .museum-exhibit-room,main[data-theme="light"] .museum-exhibit-text{color:#5b7879}
+main[data-theme="light"] .museum-room[data-fiction] .museum-exhibit{border-color:#b4a6ee;background:linear-gradient(160deg,#ffffff,#efebff 70%)}
+main[data-theme="light"] .museum-room[data-fiction] .museum-exhibit-year{color:#2f2560}
+main[data-theme="light"] .museum-room[data-fiction] .museum-exhibit-tag,main[data-theme="light"] .museum-fiction{color:#5b46c4;border-color:#5b46c477}
+main[data-theme="light"] .museum-fallback{fill:#0fb5a5}
+
+/* Exhibit cards open a sheet between games: the achievement in full, then its year and its category. */
+.museum-card[data-openable]{cursor:pointer}
+.museum-card[data-openable] .museum-exhibit{transition:transform .25s ease,border-color .25s ease,box-shadow .25s ease}
+.museum-card[data-openable]:hover .museum-exhibit{transform:translateY(-4px);border-color:#3ee6d3;box-shadow:inset 0 1px 0 #ffffff12,0 18px 34px #0008,0 0 26px #3ee6d333}
+.museum-room[data-fiction] .museum-card[data-openable]:hover .museum-exhibit{border-color:#a78bfa;box-shadow:inset 0 1px 0 #ffffff12,0 18px 34px #0008,0 0 26px #a78bfa33}
+.museum-discover{display:inline-flex;margin:10px auto 0;padding:7px 13px;border:1px solid #3ee6d366;border-radius:999px;background:#3ee6d314;color:#7fe9dc;font:700 10px 'DM Mono';letter-spacing:1px;text-transform:uppercase;cursor:pointer;transition:background .2s,color .2s}
+.museum-discover:hover,.museum-discover:focus-visible{background:#3ee6d3;color:#062526;outline:none}
+.museum-room[data-fiction] .museum-discover{border-color:#a78bfa77;background:#a78bfa14;color:#c9b8ff}
+.museum-room[data-fiction] .museum-discover:hover,.museum-room[data-fiction] .museum-discover:focus-visible{background:#a78bfa;color:#160f33}
+
+.museum-sheet{width:min(680px,calc(100vw - 24px));max-height:min(88vh,860px);margin:auto;padding:0;border:1px solid #2a6e67;border-radius:20px;background:radial-gradient(ellipse 90% 50% at 50% 0%,#0da99f2a,transparent 70%),linear-gradient(170deg,#0f2a2b,#081416 70%);color:#dcefec;box-shadow:0 30px 80px #000a,0 0 0 1px #3ee6d31a;overflow:auto;overscroll-behavior:contain}
+.museum-sheet[open]{animation:museum-sheet-in .28s cubic-bezier(.2,.8,.2,1)}
+.museum-sheet::backdrop{background:#020a0bcc;backdrop-filter:blur(6px)}
+.museum-sheet[data-fiction]{border-style:dashed;border-color:#7c6bd6;background:radial-gradient(ellipse 90% 50% at 50% 0%,#a78bfa2a,transparent 70%),linear-gradient(170deg,#1b1934,#0b0c1c 70%)}
+@keyframes museum-sheet-in{from{opacity:0;transform:translateY(18px) scale(.98)}}
+.museum-sheet-body{display:flex;flex-direction:column;gap:14px;padding:26px clamp(18px,4vw,36px) 28px}
+.museum-sheet-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.museum-sheet-head .museum-exhibit-tag{align-self:center}
+.museum-sheet-room{color:#7fa7a3;font:500 10px 'DM Mono';letter-spacing:1.2px}
+.museum-sheet-close{margin-inline-start:auto;width:36px;height:36px;border:1px solid #3ee6d344;border-radius:50%;background:transparent;color:#cdeeea;font:400 22px/1 'Space Grotesk';cursor:pointer}
+.museum-sheet-close:hover,.museum-sheet-close:focus-visible{background:#3ee6d322;outline:none}
+.museum-sheet-year{font:700 clamp(64px,12vw,112px)/.85 'Space Grotesk';letter-spacing:-4px;color:#effaf8;text-shadow:0 0 40px #3ee6d355}
+.museum-sheet[data-fiction] .museum-sheet-year{color:#ece6ff;text-shadow:0 0 40px #a78bfa66}
+.museum-sheet h2{margin:0;font:700 clamp(24px,4vw,34px)/1.1 'Space Grotesk';letter-spacing:-.5px;color:#f2fbfa}
+.museum-sheet p{margin:0;font:400 15px/1.7 'DM Sans',sans-serif;color:#b8cfcc}
+.museum-sheet .museum-sheet-lead{font-size:17px;color:#e3f4f1}
+.museum-sheet-fiction{padding:10px 14px;border:1px dashed #a78bfa88;border-radius:12px;color:#d4c7ff!important;font-size:13px!important}
+.museum-sheet-facts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:4px 0 0}
+.museum-sheet-facts div{padding:12px 14px;border:1px solid #3ee6d322;border-radius:12px;background:#ffffff06}
+.museum-sheet-facts dt{color:#7fa7a3;font:700 9px 'DM Mono';letter-spacing:1.2px;text-transform:uppercase}
+.museum-sheet-facts dd{margin:4px 0 0;color:#e8f6f4;font:500 14px/1.45 'DM Sans',sans-serif}
+.museum-sheet-source{align-self:flex-start}
+.museum-sheet-related h3{margin:6px 0 8px;color:#7fa7a3;font:700 10px 'DM Mono';letter-spacing:1.2px;text-transform:uppercase}
+.museum-sheet-related ul{display:flex;flex-wrap:wrap;gap:8px;margin:0;padding:0;list-style:none}
+.museum-sheet-chip{display:inline-flex;align-items:baseline;gap:8px;max-width:100%;padding:8px 12px;border:1px solid #3ee6d344;border-radius:999px;background:#3ee6d30d;color:#dcefec;font:500 13px 'DM Sans',sans-serif;text-align:start;cursor:pointer}
+.museum-sheet-chip b{color:#7fe9dc;font:700 12px 'DM Mono'}
+.museum-sheet-chip[data-fiction]{border-style:dashed;border-color:#a78bfa66;background:#a78bfa0d}
+.museum-sheet-chip[data-fiction] b{color:#c9b8ff}
+.museum-sheet-chip:hover,.museum-sheet-chip:focus-visible{border-color:#3ee6d3;background:#3ee6d322;outline:none}
+.museum-sheet-nav{display:flex;justify-content:space-between;gap:10px;margin-top:8px;padding-top:16px;border-top:1px solid #3ee6d322}
+.museum-sheet-nav button{padding:9px 14px;border:1px solid #3ee6d344;border-radius:999px;background:transparent;color:#cdeeea;font:700 10px 'DM Mono';letter-spacing:1px;text-transform:uppercase;cursor:pointer}
+.museum-sheet-nav button:hover:not(:disabled),.museum-sheet-nav button:focus-visible{background:#3ee6d322;outline:none}
+.museum-sheet-nav button:disabled{opacity:.35;cursor:default}
+[dir="rtl"] .museum-sheet-year{letter-spacing:0}
+@media (max-width:560px){.museum-sheet-facts{grid-template-columns:1fr}.museum-sheet{max-height:92vh;border-radius:16px}}
+@media (prefers-reduced-motion:reduce){.museum-sheet[open]{animation:none}.museum-card[data-openable] .museum-exhibit{transition:none}}
+main[data-theme="light"] .museum-discover{color:#11756d;border-color:#11756d55;background:#11756d0d}
+main[data-theme="light"] .museum-discover:hover{background:#11756d;color:#fff}
+main[data-theme="light"] .museum-sheet{border-color:#9fd6cf;background:radial-gradient(ellipse 90% 50% at 50% 0%,#0da99f18,transparent 70%),linear-gradient(170deg,#ffffff,#eef8f6 70%);color:#123a3b;box-shadow:0 30px 80px #153b3540}
+main[data-theme="light"] .museum-sheet[data-fiction]{border-color:#b4a6ee;background:linear-gradient(170deg,#ffffff,#f1eeff 70%)}
+main[data-theme="light"] .museum-sheet::backdrop{background:#0b2a2a88}
+main[data-theme="light"] .museum-sheet-year,main[data-theme="light"] .museum-sheet h2{color:#0b3438;text-shadow:none}
+main[data-theme="light"] .museum-sheet[data-fiction] .museum-sheet-year{color:#2f2560}
+main[data-theme="light"] .museum-sheet p{color:#3f5f60}
+main[data-theme="light"] .museum-sheet .museum-sheet-lead{color:#123a3b}
+main[data-theme="light"] .museum-sheet-fiction{color:#5b46c4!important;border-color:#5b46c477}
+main[data-theme="light"] .museum-sheet-room,main[data-theme="light"] .museum-sheet-facts dt,main[data-theme="light"] .museum-sheet-related h3{color:#5b7879}
+main[data-theme="light"] .museum-sheet-facts div{border-color:#11756d22;background:#11756d08}
+main[data-theme="light"] .museum-sheet-facts dd{color:#123a3b}
+main[data-theme="light"] .museum-sheet-chip{color:#123a3b;border-color:#11756d44;background:#11756d0a}
+main[data-theme="light"] .museum-sheet-chip b{color:#11756d}
+main[data-theme="light"] .museum-sheet-chip[data-fiction] b{color:#5b46c4}
+main[data-theme="light"] .museum-sheet-close,main[data-theme="light"] .museum-sheet-nav button{color:#123a3b;border-color:#11756d44}
+main[data-theme="light"] .museum-sheet-nav{border-color:#11756d22}
+.museum-sheet[data-fiction] .museum-exhibit-tag{border-color:#a78bfa66;color:#c9b8ff}
+.museum-sheet[data-fiction] .museum-sheet-close{border-color:#a78bfa55}
+main[data-theme="light"] .museum-sheet[data-fiction] .museum-exhibit-tag{color:#5b46c4;border-color:#5b46c477}
