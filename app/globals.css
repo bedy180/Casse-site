@@ -134,58 +134,13 @@ main[data-theme="light"] .brandak-site{color:#103238;background:radial-gradient(
 .brandak-nav{min-height:76px;display:flex;align-items:center;justify-content:space-between;gap:22px;border-bottom:1px solid #ffffff16}
 .brandak-wordmark{display:flex;align-items:center;gap:10px;font:700 18px 'Space Grotesk';white-space:nowrap}
 .brandak-mark {
- position: relative;
  flex: none;
  width: 34px;
  height: 34px;
  border: 1px solid #327f77;
  border-radius: 12px;
- background: #0d2728;
+ background: #0d2728 url('/musearcade.svg') center / contain no-repeat;
  box-shadow: 0 5px 16px #0ca59a42;
-}
-.brandak-mark-brick {
- position: absolute;
- left: 23%;
- width: 17%;
- height: 12%;
- border-radius: 2px;
- background: #5be4d4;
-}
-.brandak-mark-brick:first-child,
-.brandak-mark-brick:nth-child(5) {
- left: 29%;
- width: 39%;
-}
-.brandak-mark-brick:first-child { top: 13%; }
-.brandak-mark-brick:nth-child(5) { top: 75%; }
-.brandak-mark-brick:nth-child(2) {
- top: 29%;
-}
-.brandak-mark-brick:nth-child(3) {
- top: 44%;
- background: #28b8a9;
-}
-.brandak-mark-brick:nth-child(4) { top: 59%; }
-/* The bricks spell a G: the crossbar and the stem close the lower right; the ball flies out of its mouth. */
-.brandak-mark-brick:nth-child(6) {
- top: 44%;
- left: 48%;
- width: 20%;
- background: #28b8a9;
-}
-.brandak-mark-brick:nth-child(7) {
- top: 59%;
- left: 51%;
-}
-.brandak-mark-ball {
- position: absolute;
- top: 25%;
- left: 61%;
- width: 17%;
- aspect-ratio: 1;
- border-radius: 50%;
- background: #ff9979;
- box-shadow: 0 0 7px #ff997966;
 }
 .brandak-navlinks,.brandak-nav-actions{display:flex;align-items:center;gap:17px}
 .brandak-nav-actions .language-switch{background:#0d2222;border-color:#27534f}

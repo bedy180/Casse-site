@@ -20,18 +20,7 @@ const breakable = (type: BreakableKind, points: number) => ({
 const captionPoints = 40;
 
 function SiteMark() {
-  return (
-    <span className="brandak-mark" aria-hidden="true">
-      <span className="brandak-mark-brick" />
-      <span className="brandak-mark-brick" />
-      <span className="brandak-mark-brick" />
-      <span className="brandak-mark-brick" />
-      <span className="brandak-mark-brick" />
-      <span className="brandak-mark-brick" />
-      <span className="brandak-mark-brick" />
-      <span className="brandak-mark-ball" />
-    </span>
-  );
+  return <span className="brandak-mark" aria-hidden="true" />;
 }
 
 function BreakableParagraph({ text }: { text: string }) {
@@ -87,7 +76,7 @@ export default function TargetSite({ playing, onPlay, language, theme, onLanguag
       </nav>}
 
       <div className="brandak-content brandak-playfield">
-        <section className="brandak-hero wrap" id="top" data-stage="0">
+        <section className="brandak-hero wrap" id="top" data-game-intro>
           <div className="brandak-hero-copy">
             <div className="brandak-kicker" {...breakable('normal', 80)}><i />{copy.heroEyebrow}</div>
             <h1 {...breakable('normal', 260)}>{copy.heroTitle}</h1>

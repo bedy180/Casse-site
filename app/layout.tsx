@@ -2,16 +2,17 @@ import './globals.css';
 import './game.css';
 import type { Metadata } from 'next';
 export const metadata: Metadata = {
-  title: 'Musée 2046 | Le casse-briques de 2006 à 2046',
+  title: 'MuséArcade | Le casse-briques de 2006 à 2046',
   description: 'Quarante ans de réussites humaines, une salle par décennie. Chaque niveau du casse-briques traverse dix ans.',
+  icons: { icon: '/musearcade.svg' },
   openGraph: {
     type: 'website',
-    title: 'Musée 2046',
+    title: 'MuséArcade',
     description: 'Le musée des réussites de l’Humanité, de 2006 à 2046, à jouer en casse-briques.',
   },
   twitter: {
     card: 'summary',
-    title: 'Musée 2046',
+    title: 'MuséArcade',
     description: 'Le musée des réussites de l’Humanité, de 2006 à 2046, à jouer en casse-briques.',
   },
 };

@@ -43,6 +43,7 @@ const WAVE_AT = 900, WAVE_MS = 1100, INTRO_END = 2300;
 const pick = <T,>(list: T[]) => list[Math.floor(Math.random() * list.length)];
 const DROP_COLORS = ['#ff9979', '#3ee6d3', '#ff6fae'];
 const PADDLE_BOTTOM = 58, PADDLE_H = 12;
+const playClearance = (height: number) => clamp(height * .16, 64, 150);
 const defaultSettings: Settings = { level: 1, lives: 3, powerups: true, sound: true };
 const multiplier = (combo: number) => combo >= 5 ? 5 : combo >= 3 ? 3 : combo >= 2 ? 2 : 1;
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
@@ -158,7 +159,8 @@ export default function GameEngine({ mode, setMode, language, theme, onLanguage,
   }, []);
 
   const scan = useCallback(() => {
-    const els = Array.from(document.querySelectorAll<HTMLElement>('[data-breakable="true"]'));
+    const els = Array.from(document.querySelectorAll<HTMLElement>('[data-breakable="true"]'))
+      .filter(el => !el.closest('[data-game-intro]'));
     g.bricks = els.map(el => {
       const kind = (el.dataset.type || 'normal') as Kind, r = el.getBoundingClientRect();
       const stage = Number(el.closest<HTMLElement>('[data-stage]')?.dataset.stage ?? 0);
@@ -209,15 +211,21 @@ export default function GameEngine({ mode, setMode, language, theme, onLanguage,
 
   const startRun = useCallback(() => {
     g.settings = settings;
-    // Playing mounts the full catalog, including products hidden by a shop filter.
+    // Mount the playfield before measuring the breakable elements.
     flushSync(() => setMode('playing'));
+    window.scrollTo({ top: 0, behavior: 'instant' });
     setArena(false); resetBricks(); scan(); resize(); g.fx.reset();
     Object.assign(g, { score: 0, lives: g.settings.lives, combo: 0, bestCombo: 0, time: 0, parts: [], pops: [], rings: [], floatT: 0, awakeStage: -1, intro: null, reduced: matchMedia('(prefers-reduced-motion: reduce)').matches, cam: scrollY });
     g.paddle = { x: innerWidth / 2, target: innerWidth / 2, w: paddleBase(), wide: 0, laser: 0, shotCd: 0 };
     enterStage(Math.min(...g.bricks.map(b => b.stage)));
     sync(); setResults(null); setCopied(false);
     setPaired(Date.now());
-    if (g.reduced) { setArena(true); serve(600); stageBanner(); return; }
+    if (g.reduced) {
+      setArena(true);
+      serve(600);
+      stageBanner();
+      return;
+    }
     // Pairing intro: a spotlight falls on the hero controller, which spins up and blinks like a pad being
     // paired; once connected a wave of light leaves it and wakes the page on its way (see the loop).
     const { x, y } = padPoint(g.w, g.h);
@@ -392,7 +400,7 @@ export default function GameEngine({ mode, setMode, language, theme, onLanguage,
         if (ol > lim) { b.ox *= lim / ol; b.oy *= lim / ol; b.mvx *= .5; b.mvy *= .5; }
         // Stay on screen: off the edges, below the HUD, above the paddle zone.
         const minX = Math.min(0, 6 - hx), maxX = Math.max(0, g.w - 6 - hx - b.w);
-        const minY = Math.min(0, g.ceil + 6 - hy), maxY = Math.max(0, g.h - PADDLE_BOTTOM - 36 - hy - b.h);
+        const minY = Math.min(0, g.ceil + 6 - hy), maxY = Math.max(0, g.h - PADDLE_BOTTOM - playClearance(g.h) - hy - b.h);
         if (b.ox < minX) { b.ox = minX; b.mvx = Math.abs(b.mvx) * .3; } else if (b.ox > maxX) { b.ox = maxX; b.mvx = -Math.abs(b.mvx) * .3; }
         if (b.oy < minY) { b.oy = minY; b.mvy = Math.abs(b.mvy) * .3; } else if (b.oy > maxY) { b.oy = maxY; b.mvy = -Math.abs(b.mvy) * .3; }
         // Tilt into the motion, stretch along it (squash & stretch).
@@ -454,11 +462,12 @@ export default function GameEngine({ mode, setMode, language, theme, onLanguage,
       for (const b of g.bricks) if (b.alive && b.stage === g.stage) { top = Math.min(top, b.y - b.oy); bottom = Math.max(bottom, b.y - b.oy + b.h); }
       const sy = scrollY, max = document.documentElement.scrollHeight - g.h;
       let target = sy;
-      if (g.phase === 'outro') target = 0;
+      if (g.phase === 'intro' || g.phase === 'outro') target = 0;
       else if (top < Infinity) {
-        // Keep the stage's lowest live brick above the paddle zone; reveal upper bricks as lower ones break.
-        const lo = sy + bottom - (g.h - PADDLE_BOTTOM - 150), hi = sy + top - g.ceil - 16;
-        target = lo > hi ? lo : clamp(sy, lo, hi);
+        // Keep space above the paddle even when the room is taller than the viewport.
+        const lo = sy + bottom - (g.h - PADDLE_BOTTOM - playClearance(g.h)), hi = sy + top - g.ceil - 16;
+        if (lo > hi) target = lo;
+        else target = clamp(sy, lo, hi);
       }
       target = clamp(target, 0, Math.max(0, max));
       g.camSettled = Math.abs(target - g.cam) < 12;
