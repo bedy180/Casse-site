@@ -35,15 +35,40 @@ html.game-active .museum-card .museum-exhibit-year {
   font-size: clamp(32px, min(7vw, 7vh), 70px);
 }
 html.game-active [data-breakable="true"]:not([data-destroyed="true"]) {
-  outline: 1.5px solid rgba(62, 230, 211, .55);
+  outline: 1px solid var(--cs-brick-outline, transparent);
   outline-offset: 4px;
   transition: outline-color .3s, opacity .6s, filter .6s;
 }
-html.game-active [data-type="multiball"]:not([data-destroyed="true"]) { outline-color: rgba(255, 153, 121, .8); }
-html.game-active [data-type="laser"]:not([data-destroyed="true"]) { outline-color: rgba(255, 111, 174, .8); }
-html.game-active [data-type="boss"]:not([data-destroyed="true"]) { outline: 2px dashed rgba(255, 209, 102, .9); }
+html.game-active .brandak-section-heading > p {
+  max-width: 50ch;
+  margin-block-start: 10px;
+  text-wrap: pretty;
+}
+html.game-active .museum-card [data-type="normal"] { --cs-brick-outline: #3ee6d34d; }
+html.game-active [data-type="multiball"] { --cs-brick-outline: #f9a8d4; }
+html.game-active [data-type="laser"] { --cs-brick-outline: #f472b6; }
+html.game-active [data-type="boss"]:not([data-destroyed="true"]) {
+  --cs-brick-outline: #ffd166;
+  outline-style: dashed;
+  outline-width: 2px;
+}
+html.game-active .museum-card :is([data-type="multiball"], [data-type="laser"]):not([data-destroyed="true"])::after {
+  position: absolute;
+  inset-block-end: 15px;
+  inset-inline-end: 15px;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--cs-brick-outline);
+  color: #241323;
+  font: 700 14px/1 sans-serif;
+}
+html.game-active .museum-card [data-type="multiball"]::after { content: '∴' / ''; }
+html.game-active .museum-card [data-type="laser"]::after { content: '↟' / ''; }
 html.game-active [data-type="boss"][data-hp]:not([data-destroyed="true"])::after {
-  content: 'CORE · ' attr(data-hp) ' HP';
+  content: '◆ ' attr(data-hp) ' HP';
   position: absolute; z-index: 3; top: 8px; right: 8px;
   padding: 4px 8px; border-radius: 99px;
   background: #ffd166; color: #1e1500;
@@ -54,20 +79,21 @@ html.game-active[data-cs-stage="0"] [data-stage]:not([data-stage="0"]),
 html.game-active[data-cs-stage="1"] [data-stage]:not([data-stage="1"]),
 html.game-active[data-cs-stage="2"] [data-stage]:not([data-stage="2"]),
 html.game-active[data-cs-stage="3"] [data-stage]:not([data-stage="3"]) { opacity: .2; filter: saturate(.3); }
-html.game-active[data-cs-stage] [data-stage] [data-breakable] { outline-color: transparent; }
-html.game-active[data-cs-stage="0"] [data-stage="0"] [data-breakable]:not([data-destroyed="true"]),
-html.game-active[data-cs-stage="1"] [data-stage="1"] [data-breakable]:not([data-destroyed="true"]),
-html.game-active[data-cs-stage="2"] [data-stage="2"] [data-breakable]:not([data-destroyed="true"]),
-html.game-active[data-cs-stage="3"] [data-stage="3"] [data-breakable]:not([data-destroyed="true"]) { outline-color: revert-layer; }
+html.game-active[data-cs-stage="0"] [data-stage]:not([data-stage="0"]) [data-breakable],
+html.game-active[data-cs-stage="1"] [data-stage]:not([data-stage="1"]) [data-breakable],
+html.game-active[data-cs-stage="2"] [data-stage]:not([data-stage="2"]) [data-breakable],
+html.game-active[data-cs-stage="3"] [data-stage]:not([data-stage="3"]) [data-breakable] { outline-color: transparent; }
 /* Floating bricks: the engine writes translate/rotate/scale every frame, so the site's own idle
    float/sway keyframes step aside (they animate `translate` too and would win over inline styles). */
 html.game-active .brandak-site [data-cs-float] {
   animation: none; will-change: translate, rotate, scale;
   transition: outline-color .25s, outline-offset .35s cubic-bezier(.3, 1.45, .5, 1), opacity .6s, filter .6s;
 }
-/* The ball is close: the brick's outline flares and pulls away. */
-html.game-active [data-cs-alert]:not([data-destroyed="true"]) { outline-color: rgba(255, 209, 102, .95) !important; outline-offset: 9px; }
-html.game-active main[data-theme="light"] [data-cs-alert]:not([data-destroyed="true"]) { outline-color: rgba(232, 96, 60, .95) !important; }
+/* Highlight cards as the ball approaches. */
+html.game-active .museum-card [data-type="normal"][data-cs-alert]:not([data-destroyed="true"]) {
+  --cs-brick-outline: #b9fff5;
+  outline-offset: 5px;
+}
 
 /* ---------- Pairing intro + neon arena ----------
    html.cs-intro: a spotlight falls on the hero controller while it pairs.
@@ -143,19 +169,13 @@ html.cs-arena .brandak-site .brandak-share-section {
 }
 html.cs-arena .brandak-site .brandak-share-section .brandak-kicker { color: #c4b5fd; }
 html.cs-arena .brandak-site .brandak-footer { border-top-color: rgba(62, 230, 211, .16); color: #7d9aa3; }
-/* Bricks of the live stage get a neon outline; the ball's targets flare pink. */
-html.cs-arena[data-cs-stage="0"] [data-stage="0"] [data-breakable]:not([data-destroyed="true"]),
-html.cs-arena[data-cs-stage="1"] [data-stage="1"] [data-breakable]:not([data-destroyed="true"]),
-html.cs-arena[data-cs-stage="2"] [data-stage="2"] [data-breakable]:not([data-destroyed="true"]),
-html.cs-arena[data-cs-stage="3"] [data-stage="3"] [data-breakable]:not([data-destroyed="true"]) { outline-color: rgba(62, 230, 211, .6); }
-html.cs-arena [data-cs-alert]:not([data-destroyed="true"]) { outline-color: rgba(244, 114, 208, .95) !important; }
 /* Game chrome follows the arena palette. */
 html.cs-arena .cs-hud { background: rgba(6, 11, 20, .84); border-bottom-color: rgba(62, 230, 211, .16); }
 html.cs-arena .cs-hud::before { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 2px; background: linear-gradient(90deg, transparent, #3ee6d3 25%, #a78bfa 75%, transparent); }
 html.cs-arena .cs-pips li[data-state="done"] { background: #3ee6d3; }
 html.cs-arena .cs-pips li[data-state="now"] { background: linear-gradient(90deg, #3ee6d3, #a78bfa); }
 html.cs-arena .cs-progress span { background: linear-gradient(90deg, #3ee6d3, #a78bfa, #f472d0); }
-html.cs-arena .cs-lives i[data-on="true"] { background: #f472d0; box-shadow: 0 0 8px rgba(244, 114, 208, .6); }
+html.cs-arena .cs-lives i[data-on="true"] { background: #b9fff5; box-shadow: 0 0 8px rgba(62, 230, 211, .45); }
 html.cs-arena .cs-combo[data-heat="3"] { background: rgba(167, 139, 250, .14); }
 html.cs-arena .cs-combo[data-heat="3"] b { color: #c4b5fd; }
 html.cs-arena .cs-banner::before { background: radial-gradient(ellipse 50% 50% at 50% 50%, rgba(5, 9, 18, .78), transparent 70%); }

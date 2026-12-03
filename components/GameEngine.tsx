@@ -15,10 +15,10 @@ type Brick = {
 };
 type Ball = { x: number; y: number; vx: number; vy: number; r: number; trail: { x: number; y: number }[] };
 // glow: drawn as an additive light dot instead of a square chip · grav overrides the default gravity (negative rises)
-type Particle = { x: number; y: number; vx: number; vy: number; life: number; max: number; color: string; size: number; glow?: boolean; grav?: number };
+type Particle = { x: number; y: number; vx: number; vy: number; life: number; max: number; color: string; size: number; glow?: boolean; grav?: number; spin?: number };
 // Pairing intro: t ms since start · x/y the controller on screen (the wave's origin) · waved once the light wave has left it.
 type Intro = { t: number; x: number; y: number; waved: boolean };
-type Ring = { x: number; y: number; life: number; max: number; r: number; hot: boolean };
+type Ring = { x: number; y: number; life: number; max: number; r: number; hot: boolean; impactColor?: string };
 type Popup = { x: number; y: number; text: string; life: number; hot: boolean };
 type Drop = { x: number; y: number; kind: 0 | 1 | 2 };
 type Settings = { level: number; lives: number; powerups: boolean; sound: boolean };
@@ -304,22 +304,29 @@ export default function GameEngine({ mode, setMode, language, theme, onLanguage,
       } else if (it.t >= INTRO_END) { g.intro = null; serve(300); stageBanner(); }
     };
 
-    const burst = (b: Brick, x: number, y: number, n: number) => {
+    const burst = (b: Brick, x: number, y: number, n: number, shatter = false) => {
+      if (g.reduced) return;
       const color = pal()[b.kind];
       for (let i = 0; i < n && g.parts.length < 600; i++) {
         const px = b.x + Math.random() * b.w, py = b.y + Math.random() * b.h, a = Math.atan2(py - y, px - x) + (Math.random() - .5) * .9, v = (1.5 + Math.random() * 5) * g.s;
-        g.parts.push({ x: px, y: py, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 1.6 * g.s, life: 0, max: 38 + Math.random() * 34, color, size: (2 + Math.random() * 4.5) * g.s });
+        const shard = shatter && i % 2 === 0;
+        const size = shard ? clamp(Math.min(b.w, b.h) * (.08 + Math.random() * .23), 6, 38) : (2 + Math.random() * 4.5) * g.s;
+        const speed = shatter ? v * (shard ? 1.25 : 2) : v;
+        g.parts.push({
+          x: px, y: py, vx: Math.cos(a) * speed + b.mvx * .25, vy: Math.sin(a) * speed - 1.6 * g.s + b.mvy * .25,
+          life: 0, max: 38 + Math.random() * 34, color, size, spin: shard ? (Math.random() - .5) * .32 : undefined,
+        });
       }
     };
-    const destroy = (b: Brick) => {
+    const destroy = (b: Brick, hitX: number) => {
       b.alive = false; b.el.dataset.destroyed = 'true'; b.el.inert = true; g.destroyed++; delete b.el.dataset.csAlert; delete b.el.dataset.csFloat;
       // The break starts from wherever the brick is floating and keeps some of its momentum.
-      const dir = Math.random() < .5 ? -1 : 1, x = b.ox, y = b.oy, r = b.rot, mx = b.mvx * 14, my = b.mvy * 8;
+      const dir = hitX < b.x + b.w / 2 ? 1 : -1, x = b.ox, y = b.oy, r = b.rot;
       b.el.animate(g.reduced ? [{ opacity: 1 }, { opacity: 0 }] : [
         { opacity: 1, translate: `${x}px ${y}px`, rotate: `${r}deg`, scale: '1' },
-        { opacity: 1, translate: `${x + dir * 10}px ${y - 16}px`, rotate: `${r + dir * 4}deg`, scale: '1.05', offset: .2 },
-        { opacity: 0, translate: `${x + mx + dir * (40 + Math.random() * 70)}px ${y + my + 150 + Math.random() * 120}px`, rotate: `${r + dir * (20 + Math.random() * 35)}deg`, scale: '.65' },
-      ], { duration: 680, easing: 'cubic-bezier(.45,0,.9,.55)', fill: 'forwards' });
+        { opacity: .88, translate: `${x + dir * 6}px ${y - 7}px`, rotate: `${r + dir * 3}deg`, scale: '1.04', filter: 'brightness(1.65)', offset: .16 },
+        { opacity: 0, translate: `${x + dir * 24 + b.mvx * 5}px ${y + 30 + b.mvy * 4}px`, rotate: `${r + dir * 12}deg`, scale: '.8', filter: 'brightness(1)' },
+      ], { duration: g.reduced ? 140 : 280, easing: 'ease-out', fill: 'forwards' });
     };
     // As a stage empties the page panics: at 50% and 20% left, a shockwave jolts the survivors
     // and their dodging grows stronger (pressure / agitation feed into float()).
@@ -443,9 +450,16 @@ export default function GameEngine({ mode, setMode, language, theme, onLanguage,
         g.pops.push({ x, y, text: `${b.hp} HP`, life: 0, hot: true }); sync(); return;
       }
       const pts = b.points * mult; g.score += pts;
-      tone(b.kind === 'boss' ? 'boss' : 'break', g.combo); shake(b.kind === 'boss' ? 16 : 5); burst(b, x, y, b.kind === 'boss' ? 46 : 24);
-      g.pops.push({ x, y, text: mult > 1 ? `+${pts} ×${mult}` : `+${pts}`, life: 0, hot: mult > 1 });
-      destroy(b); agitate();
+      tone(b.kind === 'boss' ? 'boss' : 'break', g.combo); shake(b.kind === 'boss' ? 16 : 5); burst(b, x, y, b.kind === 'boss' ? 46 : 24, true);
+      if (!g.reduced) {
+        const hot = b.kind === 'boss';
+        const r = (hot ? 86 : 51) * g.s;
+        g.rings.push({ x, y, life: 0, max: 22, r, hot, impactColor: pal()[b.kind] });
+        g.rings.push({ x, y, life: -4, max: 22, r: r * 1.22, hot });
+      }
+      const scoreX = clamp(x + (x < g.w / 2 ? 1 : -1) * 64 * g.s, 44, g.w - 44);
+      g.pops.push({ x: scoreX, y: Math.max(g.ceil + 26, y - 26 * g.s), text: mult > 1 ? `+${pts} ×${mult}` : `+${pts}`, life: 0, hot: mult > 1 });
+      destroy(b, x); agitate();
       if (g.settings.powerups && (b.kind === 'multiball' || b.kind === 'laser')) g.drops.push({ x, y, kind: b.kind === 'multiball' ? 0 : Math.random() < .5 ? 1 : 2 });
       sync(); nextStage();
     };
@@ -579,12 +593,56 @@ export default function GameEngine({ mode, setMode, language, theme, onLanguage,
       for (const r of g.rings) {
         if (r.life < 0) continue; // delayed echo ring
         const k = r.life / r.max, e = 1 - Math.pow(1 - k, 3);
-        ctx.globalAlpha = (1 - k) * .5; ctx.strokeStyle = r.hot ? col.boss : col.glow; ctx.lineWidth = 3 * (1 - k) + .6;
+        ctx.globalAlpha = (1 - k) * .5; ctx.strokeStyle = r.impactColor ?? (r.hot ? col.boss : col.glow); ctx.lineWidth = 3 * (1 - k) + .6;
         ctx.beginPath(); ctx.arc(r.x, r.y, 12 + e * r.r, 0, Math.PI * 2); ctx.stroke();
         ctx.globalAlpha = (1 - k) * .25; ctx.beginPath(); ctx.arc(r.x, r.y, 12 + e * r.r * .82, 0, Math.PI * 2); ctx.stroke();
+        if (r.impactColor && k < .45) {
+          const flashRadius = r.r * (.32 + e * .45);
+          const flash = ctx.createRadialGradient(r.x, r.y, 0, r.x, r.y, flashRadius);
+          flash.addColorStop(0, '#ffffff');
+          flash.addColorStop(.24, r.impactColor);
+          flash.addColorStop(1, 'transparent');
+          ctx.globalAlpha = .75 * (1 - k / .45) ** 2;
+          ctx.fillStyle = flash;
+          ctx.fillRect(r.x - flashRadius, r.y - flashRadius, flashRadius * 2, flashRadius * 2);
+        }
       }
       ctx.globalAlpha = 1;
-      for (const a of g.parts) if (!a.glow) { ctx.globalAlpha = 1 - a.life / a.max; ctx.fillStyle = a.color; ctx.fillRect(a.x, a.y, a.size, a.size); }
+      for (const a of g.parts) {
+        if (a.glow) continue;
+        ctx.globalAlpha = 1 - a.life / a.max;
+        ctx.fillStyle = a.color;
+        if (a.spin === undefined) {
+          ctx.fillRect(a.x, a.y, a.size, a.size);
+          continue;
+        }
+        ctx.save();
+        ctx.translate(a.x, a.y);
+        ctx.rotate(a.spin * (a.life + 8));
+        ctx.beginPath();
+        ctx.moveTo(-a.size * .55, -a.size * .35);
+        ctx.lineTo(a.size * .6, a.size * (a.spin < 0 ? -.25 : .12));
+        ctx.lineTo(a.size * .16, a.size * .42);
+        ctx.lineTo(-a.size * .14, a.size * .55);
+        ctx.closePath();
+        const facet = ctx.createLinearGradient(-a.size / 2, -a.size / 2, a.size / 2, a.size / 2);
+        facet.addColorStop(0, '#f2fffd');
+        facet.addColorStop(.24, a.color);
+        facet.addColorStop(.62, '#153741');
+        facet.addColorStop(1, a.color);
+        ctx.fillStyle = facet;
+        ctx.fill();
+        ctx.strokeStyle = a.color;
+        ctx.lineWidth = 1;
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(-a.size * .55, -a.size * .35);
+        ctx.lineTo(a.size * .16, a.size * .42);
+        ctx.strokeStyle = '#e8fffc';
+        ctx.lineWidth = .7;
+        ctx.stroke();
+        ctx.restore();
+      }
       ctx.globalCompositeOperation = 'lighter';
       for (const a of g.parts) if (a.glow) { const k = a.life / a.max; ctx.globalAlpha = (1 - k) * .9; ctx.fillStyle = a.color; ctx.beginPath(); ctx.arc(a.x, a.y, a.size * (1 - k * .6), 0, Math.PI * 2); ctx.fill(); }
       ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
@@ -610,9 +668,21 @@ export default function GameEngine({ mode, setMode, language, theme, onLanguage,
       ctx.fillStyle = 'rgba(255,255,255,.55)'; ctx.fillRect(p.x - p.w / 2 + 8, py + 2, p.w - 16, 1.5);
       if (p.laser > 0) { ctx.fillStyle = col.laser; ctx.fillRect(p.x - p.w * .36 - 2, py - 5, 4, 6); ctx.fillRect(p.x + p.w * .36 - 2, py - 5, 4, 6); }
       for (const b of g.balls) {
-        b.trail.forEach((pt, i) => { ctx.globalAlpha = (i / b.trail.length) * .35; ctx.fillStyle = col.glow; ctx.beginPath(); ctx.arc(pt.x, pt.y, b.r * (.4 + .6 * i / b.trail.length), 0, Math.PI * 2); ctx.fill(); });
-        ctx.globalAlpha = 1; ctx.save(); ctx.shadowBlur = 20; ctx.shadowColor = col.glow; ctx.fillStyle = col.ball;
-        ctx.beginPath(); ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+        b.trail.forEach((pt, i) => { ctx.globalAlpha = (i / b.trail.length) * .22; ctx.fillStyle = col.glow; ctx.beginPath(); ctx.arc(pt.x, pt.y, b.r * (.4 + .6 * i / b.trail.length), 0, Math.PI * 2); ctx.fill(); });
+      }
+      ctx.globalAlpha = 1;
+      for (const b of g.balls) {
+        ctx.save();
+        ctx.shadowBlur = 12;
+        ctx.shadowColor = col.glow;
+        ctx.fillStyle = col.ball;
+        ctx.strokeStyle = '#081519';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.fill();
+        ctx.restore();
       }
       if (g.phase === 'serve' && g.balls[0] && !g.reduced) {
         const b = g.balls[0], k = (performance.now() % 1200) / 1200;

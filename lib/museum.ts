@@ -313,7 +313,7 @@ export const siteText = {
   en: {
     brand: 'MuséArcade', navRooms: 'The rooms', navEnd: 'What comes next', navReal: 'The real museum',
     heroEyebrow: 'MuséArcade · FROM 2006 TO 2046', heroTitle: 'Forty years of human achievements.',
-    heroCopy: 'Four rooms, one per decade: real discoveries up to 2026, then memories of the future. Play, and every level takes you across ten years.',
+    heroCopy: 'Explore four museum rooms, then turn their displays into a brick-breaker game. Discover real breakthroughs up to 2026 and imagined achievements beyond.',
     heroCta: 'Play brick breaker', heroLink: 'Visit the rooms', heroArt: '3D model of the museum turning on a glowing pedestal',
     room: 'ROOM', level: 'LEVEL', fiction: 'Memory of the future · fiction',
     endEyebrow: 'BACK TO 2026', endTitle: 'The rest is written tonight.',
@@ -328,7 +328,7 @@ export const siteText = {
   fr: {
     brand: 'MuséArcade', navRooms: 'Les salles', navEnd: 'La suite', navReal: 'Le vrai musée',
     heroEyebrow: 'MuséArcade · DE 2006 À 2046', heroTitle: 'Quarante ans de réussites humaines.',
-    heroCopy: 'Quatre salles, une par décennie : de vraies découvertes jusqu’en 2026, puis des souvenirs du futur. Jouez, et chaque niveau vous fait traverser dix ans.',
+    heroCopy: 'Explorez quatre salles de musée, puis transformez leurs vitrines en casse-briques. Découvrez des avancées réelles jusqu’en 2026, puis des réussites imaginées.',
     heroCta: 'Jouer au casse-briques', heroLink: 'Visiter les salles', heroArt: 'Maquette 3D du musée qui tourne sur un socle lumineux',
     room: 'SALLE', level: 'NIVEAU', fiction: 'Souvenir du futur · fiction',
     endEyebrow: 'RETOUR EN 2026', endTitle: 'La suite s’écrit cette nuit.',
@@ -343,7 +343,7 @@ export const siteText = {
   ar: {
     brand: 'MuséArcade', navRooms: 'القاعات', navEnd: 'ما بعد ذلك', navReal: 'المتحف الحقيقي',
     heroEyebrow: 'MuséArcade · من 2006 إلى 2046', heroTitle: 'أربعون عامًا من إنجازات البشرية.',
-    heroCopy: 'أربع قاعات، قاعة لكل عقد: اكتشافات حقيقية حتى 2026، ثم ذكريات من المستقبل. العب، وكل مستوى يعبر بك عشر سنوات.',
+    heroCopy: 'استكشف أربع قاعات في المتحف، ثم حوّل واجهات العرض فيها إلى لعبة تكسير الطوب. اكتشف إنجازات حقيقية حتى عام 2026، ثم إنجازات من وحي الخيال.',
     heroCta: 'العب تكسير الطوب', heroLink: 'زُر القاعات', heroArt: 'مجسّم ثلاثي الأبعاد للمتحف يدور فوق قاعدة مضيئة',
     room: 'القاعة', level: 'المستوى', fiction: 'ذكرى من المستقبل · خيال',
     endEyebrow: 'العودة إلى 2026', endTitle: 'البقية تُكتب الليلة.',

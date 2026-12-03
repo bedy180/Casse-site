@@ -495,10 +495,22 @@ main[data-theme="light"] .lang-switch button[aria-pressed="true"]{background:#0b
 /* Musée 2046: each exhibit is a vitrine card holding its year; the caption below tells the story. */
 .sr-only{position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .museum-room{scroll-margin-top:70px}
+.museum-mobile-rooms{display:none}
+@media(max-width:650px){
+ .brandak-nav{flex-wrap:wrap;row-gap:4px}
+ .museum-mobile-rooms{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;flex:0 0 100%}
+ .museum-mobile-rooms a{display:grid;place-items:center;min-height:44px;border:1px solid #27534f;border-radius:8px;color:#c5e6e2;font:600 clamp(9px,2.9vw,12px) 'DM Mono',monospace;white-space:nowrap}
+ .museum-mobile-rooms a:focus-visible{outline:2px solid #ffd166;outline-offset:1px}
+ main[data-theme="light"] .museum-mobile-rooms a{color:#154941;border-color:#bdded9}
+ .museum-room{scroll-margin-top:110px}
+}
 .museum-exhibit{position:relative;width:min(100%,300px);height:100%;display:flex;flex-direction:column;justify-content:space-between;padding:20px 22px;border:1px solid #2a6e67;border-radius:16px;background:radial-gradient(ellipse 80% 60% at 50% 100%,#0da99f33,transparent 70%),linear-gradient(160deg,#0f2a2b,#0a1a1c 70%);box-shadow:inset 0 1px 0 #ffffff12,0 14px 28px #0006;overflow:hidden}
 .museum-exhibit::before{content:"";position:absolute;inset:12px;border:1px dashed #3ee6d32e;border-radius:10px;pointer-events:none}
 .museum-exhibit-tag{position:relative;align-self:flex-start;padding:5px 9px;border:1px solid #3ee6d355;border-radius:999px;color:#7fe9dc;font:700 9px 'DM Mono';letter-spacing:1px;text-transform:uppercase}
 .museum-exhibit-year{position:relative;font:700 clamp(56px,7vw,84px)/.9 'Space Grotesk';letter-spacing:-3px;color:#effaf8;text-shadow:0 0 34px #3ee6d355}
+.museum-exhibit-title{position:relative;margin-block-start:8px;font:700 clamp(16px,2vw,22px)/1.2 'Space Grotesk',sans-serif;color:#effaf8}
+main[data-theme="light"] .museum-exhibit-title{color:#0b3438}
+.museum-card[data-openable] .museum-exhibit-tag{margin-block-end:auto}
 .museum-exhibit-room{position:relative;color:#7fa7a3;font:500 9px 'DM Mono';letter-spacing:1.2px}
 .museum-room[data-fiction] .museum-exhibit{border-style:dashed;border-color:#7c6bd6;background:radial-gradient(ellipse 80% 60% at 50% 100%,#a78bfa30,transparent 70%),linear-gradient(160deg,#1b1934,#0e0f22 70%)}
 .museum-room[data-fiction] .museum-exhibit-tag{border-color:#a78bfa66;color:#c9b8ff}

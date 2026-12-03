@@ -73,6 +73,13 @@ export default function TargetSite({ playing, onPlay, language, theme, onLanguag
             {theme === 'dark' ? <svg viewBox='0 0 24 24' aria-hidden='true'><circle cx='12' cy='12' r='4'/><path d='M12 2v2m0 16v2M4.9 4.9l1.4 1.4m11.4 11.4 1.4 1.4M2 12h2m16 0h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4'/></svg> : <svg viewBox='0 0 24 24' aria-hidden='true'><path d='M20.5 15.5A8.5 8.5 0 0 1 8.5 3.5 8.5 8.5 0 1 0 20.5 15.5Z'/></svg>}
           </button>
         </div>
+        <div className="museum-mobile-rooms" role="group" aria-label={copy.navRooms}>
+          {halls.map((hall, index) => (
+            <a href={`#salle-${index + 1}`} key={hall.from} aria-label={`${hall.from}–${hall.to} · ${hall.title}`}>
+              <bdi>{hall.from}–{hall.to}</bdi>
+            </a>
+          ))}
+        </div>
       </nav>}
 
       <div className="brandak-content brandak-playfield">
@@ -110,15 +117,16 @@ export default function TargetSite({ playing, onPlay, language, theme, onLanguag
               {hall.exhibits.map((item, index) => (
                 <figure className="brandak-gallery-item museum-card" key={item.id} data-openable={!playing || undefined} onClick={() => { if (!playing) setOpen(item.id); }}>
                   <div className="brandak-target-visual" {...breakable(exhibitKinds[(index + r) % exhibitKinds.length], 240 - captionPoints)}>
-                    <div className="museum-exhibit" aria-hidden="true">
+                    <div className="museum-exhibit">
                       <span className="museum-exhibit-tag">{item.tag}</span>
                       <b className="museum-exhibit-year">{item.year}</b>
-                      <span className="museum-exhibit-room">{copy.room} {r + 1} · {copy.level} {r + 1}</span>
+                      {playing
+                        ? <span className="museum-exhibit-room">{copy.room} {r + 1} · {copy.level} {r + 1}</span>
+                        : <b className="museum-exhibit-title">{item.title}</b>}
                     </div>
                   </div>
                   <figcaption {...breakable('normal', captionPoints)}>
-                    {item.title}
-                    <small className="museum-exhibit-text"><span className="sr-only">{item.year} · </span>{item.text}</small>
+                    {playing ? item.title : <small className="museum-exhibit-text">{item.text}</small>}
                     {!playing && <button type="button" className="museum-discover" aria-label={`${copy.open} : ${item.year}, ${item.title}`} onClick={event => { event.stopPropagation(); setOpen(item.id); }}>{copy.discover}<span aria-hidden="true"> &gt;</span></button>}
                   </figcaption>
                 </figure>
