@@ -7,7 +7,7 @@ import { GAME_MODES, POWERS, type GameMode, type PowerId } from '@/lib/powers';
 import LanguageSelect from './LanguageSelect';
 import HomePage from './HomePage';
 import PowerIcon from './PowerIcon';
-import { setMuted } from './sound';
+import { setMuted, unlockAudio } from './sound';
 // Types only: three.js and the arena load in their own chunk.
 import type { ActivePower, Arena, ArenaEvents, Hud, LevelSpec, Phase, RunResult } from './yearArena';
 
@@ -27,6 +27,7 @@ export const levelsFor = (language: Language): LevelSpec[] => {
 };
 const LIFE_OPTIONS = [1, 3, 5];
 const defaultSettings: Settings = { mode: 'story', level: 1, lives: 3, powerFreq: 1, shake: true, sound: true };
+const emptyBests: Record<GameMode, number> = { story: 0, endless: 0, rush: 0, zen: 0 };
 const multiplier = (combo: number) => combo >= 8 ? 5 : combo >= 5 ? 3 : combo >= 3 ? 2 : 1;
 const formatTime = (ms: number) => { const s = Math.floor(ms / 1000); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
 const store = { get: (k: string) => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k: string, v: string) => { try { localStorage.setItem(k, v); } catch { /* storage is optional */ } } };
@@ -124,20 +125,37 @@ export default function GameEngine({ language, onLanguage }: { language: Languag
   const c = gameCopy[language];
   const levels = useMemo(() => levelsFor(language), [language]);
   const [mode, setMode] = useState<Mode>('idle');
-  const hostRef = useRef<HTMLDivElement>(null), arenaRef = useRef<Arena | null>(null);
+  const hostRef = useRef<HTMLDivElement>(null), hudRef = useRef<HTMLElement>(null), arenaRef = useRef<Arena | null>(null);
   const modeRef = useRef(mode); modeRef.current = mode;
-  // Read once on the client (nothing that renders on the server depends on it). Loading it in an effect
-  // let StrictMode's double run save the defaults over it first.
-  const [settings, setSettings] = useState<Settings>(() => {
-    if (typeof window === 'undefined') return defaultSettings;
-    try { return { ...defaultSettings, ...JSON.parse(store.get('casse-settings') || 'null') }; } catch { return defaultSettings; }
-  });
+  const [settings, setSettings] = useState<Settings>(defaultSettings);
+  const [bests, setBests] = useState<Record<GameMode, number>>(emptyBests);
+  const [isTouch, setIsTouch] = useState(false);
+  const hydratedRef = useRef(false);
+
+  // Load saved preferences, high scores, and pointer kind on the client without risking SSR hydration mismatches.
+  useEffect(() => {
+    try {
+      const saved = JSON.parse(store.get('casse-settings') || 'null');
+      if (saved) setSettings(s => ({ ...s, ...saved }));
+    } catch { /* ignore */ }
+    setBests({
+      story: Number(store.get('casse-best-story') || 0),
+      endless: Number(store.get('casse-best-endless') || 0),
+      rush: Number(store.get('casse-best-rush') || 0),
+      zen: Number(store.get('casse-best-zen') || 0),
+    });
+    setIsTouch(matchMedia('(pointer: coarse)').matches);
+    hydratedRef.current = true;
+  }, []);
+
   const [hud, setHud] = useState<Hud>({ score: 0, lives: 3, combo: 0, level: 0, progress: 0, gate: false, clock: -1, lap: 0 });
   const [phase, setPhase] = useState<Phase>('attract');
+  const phaseRef = useRef(phase); phaseRef.current = phase;
   const [year, setYear] = useState<{ index: number; id: number } | null>(null);
   const [relic, setRelic] = useState<{ id: string; key: number } | null>(null);
   const [pops, setPops] = useState<Pop[]>([]);
-  const [powers, setPowers] = useState<{ list: ActivePower[]; at: number }>({ list: [], at: 0 });
+  const [powers, setPowers] = useState<(ActivePower & { gen: number })[]>([]);
+  const powerGenRef = useRef<Record<string, number>>({}), prevLeftRef = useRef<Record<string, number>>({});
   const [hint, setHint] = useState<{ id: PowerId; key: number } | null>(null);
   const [results, setResults] = useState<Results | null>(null);
   const [copied, setCopied] = useState(false);
@@ -147,8 +165,12 @@ export default function GameEngine({ language, onLanguage }: { language: Languag
   const finishRef = useRef<(r: RunResult) => void>(() => {});
   finishRef.current = r => {
     const key = `casse-best-${r.mode}`, best = Number(store.get(key) || 0), record = r.score > best;
-    if (record) store.set(key, String(r.score));
-    setResults({ ...r, best: Math.max(best, r.score), record: record && r.score > 0 });
+    const nextBest = Math.max(best, r.score);
+    if (record) {
+      store.set(key, String(r.score));
+      setBests(b => ({ ...b, [r.mode]: nextBest }));
+    }
+    setResults({ ...r, best: nextBest, record: record && r.score > 0 });
     setMode(r.won ? 'won' : 'over');
   };
   const [events] = useState<ArenaEvents>(() => ({
@@ -156,7 +178,16 @@ export default function GameEngine({ language, onLanguage }: { language: Languag
     level: index => setYear({ index, id: Date.now() }),
     exhibit: id => setRelic({ id, key: Date.now() }),
     pop: (x, y, text, hot) => setPops(ps => [...ps.slice(-12), { id: ++popId, x, y, text, hot }]),
-    powers: list => setPowers({ list, at: Date.now() }),
+    powers: list => {
+      const nextPrev: Record<string, number> = {};
+      const mapped = list.map(p => {
+        if ((prevLeftRef.current[p.id] ?? 0) < p.left - .5) powerGenRef.current[p.id] = (powerGenRef.current[p.id] ?? 0) + 1;
+        nextPrev[p.id] = p.left;
+        return { ...p, gen: powerGenRef.current[p.id] ?? 0 };
+      });
+      prevLeftRef.current = nextPrev;
+      setPowers(mapped);
+    },
     // The first capsule of each kind in a run comes with a hint card saying what it does.
     drop: id => { if (!seen.current.has(id)) { seen.current.add(id); setHint({ id, key: Date.now() }); } },
     gate: () => {},
@@ -175,7 +206,10 @@ export default function GameEngine({ language, onLanguage }: { language: Languag
     });
     return () => { alive = false; arenaRef.current?.dispose(); arenaRef.current = null; };
   }, [events]);
-  useEffect(() => { setMuted(!settings.sound); store.set('casse-settings', JSON.stringify(settings)); }, [settings]);
+  useEffect(() => {
+    setMuted(!settings.sound);
+    if (hydratedRef.current) store.set('casse-settings', JSON.stringify(settings));
+  }, [settings]);
   const updateSettings = (patch: Partial<Settings>) => setSettings(s => ({ ...s, ...patch }));
   const settingsRef = useRef(settings); settingsRef.current = settings;
   const levelsRef = useRef(levels); levelsRef.current = levels;
@@ -183,14 +217,15 @@ export default function GameEngine({ language, onLanguage }: { language: Languag
   const langRef = useRef(language); langRef.current = language;
 
   const startRun = useCallback((at: number) => {
+    unlockAudio();
     const arena = arenaRef.current; if (!arena) { pending.current = at; return; }
     pending.current = null;
     const fromHome = modeRef.current === 'idle' || modeRef.current === 'setup';
     const s = settingsRef.current, copy = copyRef.current;
-    lastStart.current = at; seen.current.clear();
-    setResults(null); setRelic(null); setPops([]); setHint(null); setCopied(false); setMode('playing');
+    lastStart.current = at; seen.current.clear(); prevLeftRef.current = {};
+    setYear(null); setResults(null); setRelic(null); setPops([]); setHint(null); setPowers([]); setCopied(false); setMode('playing');
     if (fromHome) leaveSite();
-    arena.setTop(innerWidth <= 680 ? 52 : 60); // the HUD's height (game.css)
+    arena.setTop(hudRef.current?.offsetHeight || (innerWidth <= 680 ? 54 : 60));
     arena.start({
       mode: s.mode, difficulty: s.level, lives: s.lives, powerFreq: s.powerFreq, shake: s.shake,
       startLevel: at, rtl: langRef.current === 'ar',
@@ -204,12 +239,25 @@ export default function GameEngine({ language, onLanguage }: { language: Languag
   const [closing, setClosing] = useState<'idle' | 'setup' | null>(null);
   const goHome = useCallback((then: 'idle' | 'setup') => {
     arenaRef.current?.setPaused(false); // pausing freezes every GSAP tween, the rebuild included
-    returnToSite(); setYear(null); setRelic(null); setPops([]); setHint(null); setPowers({ list: [], at: 0 });
+    returnToSite(); setYear(null); setRelic(null); setPops([]); setHint(null); setPowers([]); prevLeftRef.current = {};
     arenaRef.current?.attract(); setClosing(null); setMode(then);
   }, []);
   const closingRef = useRef(closing); closingRef.current = closing;
   const quit = (then: 'idle' | 'setup' = 'idle') => { if (prefersReduced()) goHome(then); else setClosing(then); };
   const overlayEnd = (e: AnimationEvent) => { if (closing && e.animationName === 'cs-overlay-out' && e.target === e.currentTarget) goHome(closing); };
+
+  const inGame = mode === 'playing' || mode === 'paused';
+  // Keep the 3D ceiling aligned with the rendered HUD height (including notched safe areas and rotations).
+  useLayoutEffect(() => {
+    if (!inGame) return;
+    const syncHud = () => {
+      const h = hudRef.current?.offsetHeight;
+      if (h) arenaRef.current?.setTop(h);
+    };
+    syncHud();
+    addEventListener('resize', syncHud);
+    return () => removeEventListener('resize', syncHud);
+  }, [inGame]);
 
   useEffect(() => { arenaRef.current?.setPaused(mode === 'paused'); }, [mode]);
   useEffect(() => { arenaRef.current?.relayout(); }, [language]); // the home's relic ring sits opposite the text
@@ -223,10 +271,39 @@ export default function GameEngine({ language, onLanguage }: { language: Languag
   useEffect(() => {
     const playing = () => modeRef.current === 'playing';
     const keys = { left: false, right: false };
-    const pause = () => { if (playing()) { keys.left = keys.right = false; arenaRef.current?.keys(false, false); setMode('paused'); } };
-    const onMouse = (e: MouseEvent) => arenaRef.current?.aim(e.clientX, e.clientY);
-    const onTouch = (e: TouchEvent) => { if (playing() && e.touches[0]) arenaRef.current?.aim(e.touches[0].clientX); };
-    const onDown = (e: PointerEvent) => { if (playing() && !(e.target as HTMLElement)?.closest('button,a,select,input,label')) arenaRef.current?.launch(); };
+    let touchServe = false;
+    const pause = () => { if (playing()) { keys.left = keys.right = false; touchServe = false; arenaRef.current?.keys(false, false); setMode('paused'); } };
+    const isUiTarget = (t: EventTarget | null) => !!(t as HTMLElement | null)?.closest?.('button,a,select,input,label,dialog');
+
+    const onPointerDown = (e: PointerEvent) => {
+      unlockAudio();
+      const ui = isUiTarget(e.target);
+      if (e.pointerType === 'touch') {
+        setIsTouch(true);
+        if (playing() && !ui) {
+          arenaRef.current?.aim(e.clientX, undefined, true);
+          touchServe = phaseRef.current === 'serve';
+        } else touchServe = false;
+      } else {
+        if (e.pointerType === 'mouse') setIsTouch(false);
+        if (playing() && !ui) arenaRef.current?.launch();
+      }
+    };
+    const onPointerMove = (e: PointerEvent) => {
+      if (e.pointerType === 'touch') {
+        if (playing()) arenaRef.current?.aim(e.clientX, undefined, true);
+      } else {
+        arenaRef.current?.aim(e.clientX, e.clientY);
+      }
+    };
+    const onPointerEnd = (e: PointerEvent) => {
+      if (e.pointerType === 'touch' && touchServe) {
+        touchServe = false;
+        if (playing() && e.type === 'pointerup') arenaRef.current?.launch();
+      }
+    };
+    const onTouchMove = (e: TouchEvent) => { if (playing() && e.touches[0]) arenaRef.current?.aim(e.touches[0].clientX, undefined, true); };
+
     const onKey = (e: KeyboardEvent, down: boolean) => {
       if (e.target instanceof HTMLSelectElement || e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
       if (document.querySelector('dialog[open]') || closingRef.current) return; // an exhibit sheet is open, or the menu is closing
@@ -252,11 +329,15 @@ export default function GameEngine({ language, onLanguage }: { language: Languag
     };
     const kd = (e: KeyboardEvent) => onKey(e, true), ku = (e: KeyboardEvent) => onKey(e, false);
     const onVisibility = () => { if (document.hidden) pause(); };
-    addEventListener('mousemove', onMouse); addEventListener('touchstart', onTouch, { passive: true }); addEventListener('touchmove', onTouch, { passive: true });
-    addEventListener('pointerdown', onDown); addEventListener('keydown', kd); addEventListener('keyup', ku); document.addEventListener('visibilitychange', onVisibility);
+    addEventListener('pointerdown', onPointerDown); addEventListener('pointermove', onPointerMove);
+    addEventListener('pointerup', onPointerEnd); addEventListener('pointercancel', onPointerEnd);
+    addEventListener('touchmove', onTouchMove, { passive: true });
+    addEventListener('keydown', kd); addEventListener('keyup', ku); document.addEventListener('visibilitychange', onVisibility);
     return () => {
-      removeEventListener('mousemove', onMouse); removeEventListener('touchstart', onTouch); removeEventListener('touchmove', onTouch);
-      removeEventListener('pointerdown', onDown); removeEventListener('keydown', kd); removeEventListener('keyup', ku); document.removeEventListener('visibilitychange', onVisibility);
+      removeEventListener('pointerdown', onPointerDown); removeEventListener('pointermove', onPointerMove);
+      removeEventListener('pointerup', onPointerEnd); removeEventListener('pointercancel', onPointerEnd);
+      removeEventListener('touchmove', onTouchMove);
+      removeEventListener('keydown', kd); removeEventListener('keyup', ku); document.removeEventListener('visibilitychange', onVisibility);
     };
   }, [startRun]);
 
@@ -271,7 +352,7 @@ export default function GameEngine({ language, onLanguage }: { language: Languag
     if (!results) return;
     try { await navigator.clipboard.writeText(c.shareSummary.replace('{score}', results.score.toLocaleString(language)).replace('{years}', String(results.reached))); setCopied(true); } catch { /* clipboard may be blocked */ }
   };
-  const mult = multiplier(hud.combo), inGame = mode === 'playing' || mode === 'paused';
+  const mult = multiplier(hud.combo);
   const exhibits = rooms[language].flatMap(r => r.exhibits);
   const relicItem = relic && exhibits.find(e => e.id === relic.id);
   const yearLevel = year && levels[year.index];
@@ -287,14 +368,17 @@ export default function GameEngine({ language, onLanguage }: { language: Languag
       <input type="radio" name={name} checked={value === o.v} disabled={disabled} onChange={() => set(o.v)} /><span>{o.label}</span>
     </label>)}</div>;
   const resultTitle = results && (results.won ? [c.wonEyebrow, c.wonTitle, c.wonCopy] : results.mode === 'rush' ? [c.timeUpEyebrow, c.timeUpTitle, c.timeUpCopy] : [c.overEyebrow, c.overTitle, c.overCopy]);
+  const lifeSlots = Math.max(settings.lives, hud.lives);
+  const gateArrow = language === 'ar' ? '←' : '→';
 
   return <div className="cs-ui">
     <div className="cs-stage3d" ref={hostRef} data-run={mode !== 'idle' && mode !== 'setup' ? 'true' : undefined} aria-hidden="true" />
 
-    <HomePage language={language} onLanguage={onLanguage} levels={levels} settings={settings} onMode={m => updateSettings({ mode: m })}
-      onPlay={startRun} onSettings={() => setMode('setup')} active={mode === 'idle' || mode === 'setup'} noGl={noGl} />
+    <HomePage language={language} onLanguage={onLanguage} levels={levels} settings={settings} bests={bests}
+      onMode={m => updateSettings({ mode: m })} onPlay={startRun} onSettings={() => setMode('setup')}
+      active={mode === 'idle' || mode === 'setup'} interactive={mode === 'idle'} noGl={noGl} />
 
-    {inGame && <header className="cs-hud" aria-label="MuséArcade">
+    {inGame && <header className="cs-hud" ref={hudRef} aria-label="MuséArcade">
       <div className="cs-hud-stage">
         <span className="cs-label">{c.modes[settings.mode][0]} · {hud.level + 1}/{levels.length}{hud.lap ? ` · ${c.lap} ${hud.lap + 1}` : ''}</span>
         <b className="cs-hud-year">{levels[hud.level]?.year}</b>
@@ -309,27 +393,32 @@ export default function GameEngine({ language, onLanguage }: { language: Languag
           ? <div className="cs-clock" data-low={hud.clock <= 10 || undefined}><span className="cs-label">{c.timeLeft}</span><b>{formatTime(hud.clock * 1000)}</b></div>
           : settings.mode === 'zen'
             ? <div className="cs-clock"><span className="cs-label">{c.lives}</span><b>∞</b></div>
-            : <div className="cs-lives" role="img" aria-label={`${c.lives}: ${hud.lives}`}>{Array.from({ length: Math.max(settings.lives, hud.lives) }, (_, i) => <i key={i} data-on={i < hud.lives} />)}</div>}
-        <button className="cs-icon" onClick={() => updateSettings({ sound: !settings.sound })} aria-label={c.sound} aria-pressed={settings.sound}>{settings.sound ? icons.soundOn : icons.soundOff}</button>
-        <button className="cs-icon" onClick={() => setMode('paused')} aria-label={c.pause}>{icons.pause}</button>
+            : <div className="cs-lives" role="img" aria-label={`${c.lives}: ${hud.lives}`}>
+                {lifeSlots > 5
+                  ? <><i data-on={hud.lives > 0} /><span className="cs-lives-count">×{hud.lives}</span></>
+                  : Array.from({ length: lifeSlots }, (_, i) => <i key={i} data-on={i < hud.lives} />)}
+              </div>}
+        <button className="cs-icon" onClick={() => { const next = !settings.sound; setMuted(!next); if (next) unlockAudio(); updateSettings({ sound: next }); }} aria-label={c.sound} aria-pressed={settings.sound}>{settings.sound ? icons.soundOn : icons.soundOff}</button>
+        <button className="cs-icon" onClick={() => setMode(m => m === 'paused' ? 'playing' : 'paused')} aria-label={c.pause}>{icons.pause}</button>
       </div>
       <i className="cs-progress" aria-hidden="true"><span style={{ transform: `scaleX(${hud.progress})` }} /><em /></i>
     </header>}
 
-    {inGame && (powers.list.length > 0 || hud.gate) && <div className="cs-hud-sub">
-      {powers.list.length > 0 && <ul className="cs-powers" aria-label={c.incoming}>{powers.list.map(p => {
+    {inGame && (powers.length > 0 || hud.gate) && <div className="cs-hud-sub">
+      {powers.length > 0 && <ul className="cs-powers" aria-label={c.activePowers}>{powers.map(p => {
         const meta = POWERS.find(o => o.id === p.id)!;
-        return <li key={`${p.id}-${powers.at}`} style={{ '--c': meta.color, '--t': `${p.total}s`, '--d': `${p.left - p.total}s` } as CSSProperties} data-paused={mode === 'paused' || undefined}>
+        return <li key={`${p.id}-${p.gen}`} style={{ '--c': meta.color, '--t': `${p.total}s`, '--d': `${p.left - p.total}s` } as CSSProperties} data-paused={mode === 'paused' || undefined}>
           <PowerIcon d={meta.d} /><span><b>{c.powers[p.id][0]}</b><small>{c.powers[p.id][1]}</small></span><i aria-hidden="true" />
         </li>;
       })}</ul>}
       {hud.gate && phase !== 'warp' && <button className="cs-gate" onClick={() => arenaRef.current?.next()} aria-keyshortcuts="N">
-        <span><b>{c.gateTitle}</b><small>{c.gateHint.replace('{year}', String(nextYear))}</small></span><Key k="N" />
+        <span><b>{c.gateTitle}</b><small>{(isTouch ? c.gateHintTouch : c.gateHint).replace('{year}', String(nextYear))}</small></span>
+        <Key k={isTouch ? gateArrow : 'N'} />
       </button>}
     </div>}
 
     {inGame && yearLevel && year && <YearCard key={year.id} level={yearLevel} kicker={`${c.year} ${year.index + 1} / ${levels.length}`} cats={catsOf(yearLevel)} fiction={yearLevel.fiction ? c.fiction : undefined} />}
-    {mode === 'playing' && phase === 'serve' && <p className="cs-serve" role="status">{c.launch}</p>}
+    {mode === 'playing' && phase === 'serve' && <p className="cs-serve" role="status">{isTouch ? c.launchTouch : c.launch}</p>}
     {inGame && pops.map(p => <span key={p.id} className="cs-pop" data-hot={p.hot || undefined} style={{ left: p.x, top: p.y }} aria-hidden="true" onAnimationEnd={() => setPops(ps => ps.filter(o => o.id !== p.id))}>{p.text}</span>)}
     {inGame && relicItem && relic && <aside className="cs-relic" key={relic.key} role="status" style={{ '--c': categoryColor[relicItem.cat] } as CSSProperties} onAnimationEnd={e => { if (e.animationName === 'cs-relic-out') setRelic(null); }}>
       <span className="cs-label">{c.relic}</span>
@@ -344,7 +433,7 @@ export default function GameEngine({ language, onLanguage }: { language: Languag
       </aside>;
     })()}
 
-    {mode === 'setup' && <div className="cs-overlay" onMouseDown={e => { if (e.target === e.currentTarget) setMode('idle'); }}>
+    {mode === 'setup' && <div className="cs-overlay" onClick={e => { if (e.target === e.currentTarget) setMode('idle'); }}>
       <section className="cs-panel cs-setup" role="dialog" aria-modal="true" aria-labelledby="cs-setup-title">
         <div className="cs-panel-top">
           <div><h2 id="cs-setup-title">{c.settingsTitle}</h2><p>{c.settingsCopy}</p></div>
@@ -413,4 +502,3 @@ export default function GameEngine({ language, onLanguage }: { language: Languag
     </div>}
   </div>;
 }
-

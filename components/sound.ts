@@ -2,6 +2,14 @@
 let ctx: AudioContext | null = null;
 let muted = false;
 export function setMuted(value: boolean) { muted = value; }
+/** Unlocks or resumes Web Audio inside a user gesture (needed on iOS Safari and after app switches). */
+export function unlockAudio() {
+  if (muted) return;
+  try {
+    ctx ??= new (window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext)();
+    if (ctx.state !== 'running') void ctx.resume();
+  } catch { /* optional */ }
+}
 // Filtered noise burst: the building block for the light wave's sweep.
 function noise(c: AudioContext, now: number, len: number, shape: number, filter: BiquadFilterType, from: number, to: number) {
   const buffer = c.createBuffer(1, Math.floor(c.sampleRate * len), c.sampleRate), data = buffer.getChannelData(0);

@@ -13,27 +13,30 @@ import PowerIcon from './PowerIcon';
 // When a run starts, the page zooms past the camera and fades as the 3D scene zooms into the first year (GameEngine.tsx).
 type Props = {
   language: Language; onLanguage: (l: Language) => void; levels: LevelSpec[]; settings: Settings;
-  onMode: (m: GameMode) => void; onPlay: (level: number) => void; onSettings: () => void; active: boolean; noGl: boolean;
+  bests: Record<GameMode, number>;
+  onMode: (m: GameMode) => void; onPlay: (level: number) => void; onSettings: () => void;
+  active: boolean; interactive: boolean; noGl: boolean;
 };
 
 const Mark = () => <svg className="home-mark" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="8" height="4" rx="1" /><rect x="13" y="4" width="8" height="4" rx="1" /><rect x="8" y="10" width="8" height="4" rx="1" /><circle cx="12" cy="18.5" r="2" /></svg>;
 
-export default function HomePage({ language, onLanguage, levels, settings, onMode, onPlay, onSettings, active, noGl }: Props) {
+export default function HomePage({ language, onLanguage, levels, settings, bests, onMode, onPlay, onSettings, active, interactive, noGl }: Props) {
   const h = homeCopy[language], g = gameCopy[language];
   const [open, setOpen] = useState<string | null>(null);
-  useEffect(() => { if (!active) setOpen(null); }, [active]);
+  useEffect(() => { if (!interactive) setOpen(null); }, [interactive]);
   const inventions = rooms[language].reduce((n, r) => n + r.exhibits.length, 0);
   // React 18 only passes `inert` through as a string attribute.
-  const inert = active ? {} : { inert: '' as unknown as boolean };
+  const inert = interactive ? {} : { inert: '' as unknown as boolean };
+  const arrow = language === 'ar' ? '←' : '→';
 
-  return <div className="home" data-nogl={noGl || undefined} aria-hidden={!active} {...inert}>
+  return <div className="home" data-nogl={noGl || undefined} aria-hidden={!interactive} {...inert}>
     <nav className="home-nav wrap" aria-label="MuséArcade">
       <a className="home-brand" href="#top"><Mark /><span>MuséArcade</span></a>
       <div className="home-links">
         <a href="#years">{h.navYears}</a>
         <a href="#powers">{h.navPowers}</a>
       </div>
-      <div><LanguageSelect language={language} onLanguage={onLanguage} /></div>
+      <LanguageSelect language={language} onLanguage={onLanguage} />
     </nav>
 
     <section className="home-hero wrap" id="top" data-enter>
@@ -50,13 +53,15 @@ export default function HomePage({ language, onLanguage, levels, settings, onMod
         <legend className="home-label">{h.modeTitle}</legend>
         {GAME_MODES.map(m => <label key={m} className="home-mode">
           <input type="radio" name="home-mode" checked={settings.mode === m} onChange={() => onMode(m)} />
-          <b>{g.modes[m][0]}</b><small>{g.modes[m][1]}</small>
+          <b>{g.modes[m][0]}</b>
+          <small>{g.modes[m][1]}</small>
+          {bests[m] > 0 && <span className="home-mode-best">{g.best} · {bests[m].toLocaleString(language)}</span>}
         </label>)}
       </fieldset>
       <ul className="home-facts">
-        <li><b>{levels.length}</b> {h.factYears}</li>
-        <li><b>{inventions}</b> {h.factInventions}</li>
-        <li><b>{POWERS.length}</b> {h.factPowers}</li>
+        <li><a href="#years"><b>{levels.length}</b> {h.factYears}</a></li>
+        <li><a href="#years"><b>{inventions}</b> {h.factInventions}</a></li>
+        <li><a href="#powers"><b>{POWERS.length}</b> {h.factPowers}</a></li>
       </ul>
     </section>
 
@@ -89,7 +94,7 @@ export default function HomePage({ language, onLanguage, levels, settings, onMod
           <span className="power-icon"><PowerIcon d={p.d} /></span>
           <b>{g.powers[p.id][0]}</b>
           <p>{g.powers[p.id][1]}</p>
-          <small>{p.seconds ? `${p.seconds} s` : h.instant}</small>
+          <small>{p.seconds ? `${p.seconds}\u00a0s` : h.instant}</small>
         </li>)}</ul>
         <aside className="powers-side">
           <div className="gate-band">
@@ -107,7 +112,14 @@ export default function HomePage({ language, onLanguage, levels, settings, onMod
     <footer className="home-foot wrap">
       <a className="home-brand" href="#top"><Mark /><span>MuséArcade</span></a>
       <small>{h.footer}</small>
+      <a className="year-play" href="https://musee-2046.vercel.app" target="_blank" rel="noopener noreferrer">Musée 2046<span aria-hidden="true">{arrow}</span></a>
     </footer>
-    <ExhibitSheet id={active ? open : null} language={language} onOpen={setOpen} onClose={() => setOpen(null)} />
+    <ExhibitSheet
+      id={active ? open : null}
+      language={language}
+      onOpen={setOpen}
+      onClose={() => setOpen(null)}
+      onPlayYear={year => { const idx = levels.findIndex(l => l.year === year); if (idx >= 0) onPlay(idx); }}
+    />
   </div>;
 }

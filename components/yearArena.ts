@@ -52,7 +52,7 @@ export type Arena = {
   /** The home page backdrop: no level, the relics turning in a ring. */
   attract(): void;
   start(o: RunOptions, levels: LevelSpec[]): void;
-  aim(clientX: number, clientY?: number): void;
+  aim(clientX: number, clientY?: number, snap?: boolean): void;
   keys(left: boolean, right: boolean): void;
   launch(): void;
   /** Goes to the next year, once the gate is open. */
@@ -386,7 +386,7 @@ export function createArena(host: HTMLElement, ev: ArenaEvents): Arena | null {
   /** `dir`: which way the stars stream on a warp, 1 towards the camera (zooming in), -1 away (zooming out). */
   const fx = { warp: 0, flash: 0, scenery: 1, dir: 1 };
   let levels: LevelSpec[] = [];
-  let w = 1, h = 1, hw = HALF_H, top = HALF_H - 1.4, topPx = 56;
+  let w = 1, h = 1, hw = HALF_H, top = HALF_H - 1.4, topPx = 56, padY = PADDLE_Y, builtAspect = 1;
   let bricks: Brick[] = [], balls: Ball[] = [], drops: Drop[] = [], debris: Debris[] = [], models: Model[] = [], chain: { b: Brick; at: number }[] = [];
   /** Each model piece's clipping planes: in its own space, and in the world (updated every frame). */
   let clips: { obj: THREE.Object3D; local: THREE.Plane[]; world: THREE.Plane[] }[] = [];
@@ -402,7 +402,7 @@ export function createArena(host: HTMLElement, ev: ArenaEvents): Arena | null {
   let active: gsap.core.Timeline | null = null;
 
   const speed = () => BASE_SPEED * DIFF[opts.difficulty].speed * (1 + Math.min(level, 14) * .02 + lap * .12) * (pw.slow > 0 ? .62 : 1);
-  const padBase = () => PADDLE_W * DIFF[opts.difficulty].paddle;
+  const padBase = () => Math.min(PADDLE_W * DIFF[opts.difficulty].paddle, hw * 1.05);
   const emitHud = () => ev.hud({ score, lives, combo, level, progress: levelBroken / levelTotal, gate: gateOpen, clock: opts.mode === 'rush' ? Math.max(0, Math.ceil(rushLeft)) : -1, lap });
   const emitPowers = () => ev.powers((Object.keys(pw) as (keyof typeof pw)[]).filter(k => pw[k] > 0).map(id => ({ id, left: pw[id], total: POWERS.find(p => p.id === id)!.seconds })));
   const setPhase = (p: Phase) => { phase = p; ev.phase(p); };
@@ -411,23 +411,43 @@ export function createArena(host: HTMLElement, ev: ArenaEvents): Arena | null {
   const v3 = new THREE.Vector3();
   const pop = (x: number, y: number, text: string, hot = false) => {
     v3.set(x, y, 0).project(camera);
-    ev.pop((v3.x + 1) / 2 * w, (1 - v3.y) / 2 * h, text, hot);
+    const px = clamp((v3.x + 1) / 2 * w, Math.min(54, w * .16), Math.max(w - 54, w * .84));
+    const py = clamp((1 - v3.y) / 2 * h, topPx + 24, h - 56);
+    ev.pop(px, py, text, hot);
   };
 
   // Beside the home page's text: on the right, or on the left when the page reads right to left.
   function placeShowcase() {
     const wide = camera.aspect > 1.1, side = getComputedStyle(host).direction === 'rtl' ? -1 : 1;
-    showcase.position.set(wide ? hw * .4 * side : 0, wide ? -.3 : -3.5, wide ? -5 : -14);
+    showcase.position.set(wide ? hw * .4 * side : 0, wide ? -.3 : -3.5, wide ? -5 : -15);
   }
 
   function fit() {
-    w = innerWidth; h = innerHeight;
+    w = Math.max(1, host.clientWidth || innerWidth); h = Math.max(1, host.clientHeight || innerHeight);
     renderer.setSize(w, h); composer.setSize(w, h); bloom.setSize(w, h);
     camera.aspect = w / h; camera.updateProjectionMatrix();
     hw = HALF_H * camera.aspect;
+    // Leave thumb-drag room under the paddle on portrait phones so fingers never cover the ball.
+    padY = camera.aspect < .85 ? -7.35 : PADDLE_Y;
+    paddle.position.y = padY;
     top = HALF_H - (topPx + 10) * (2 * HALF_H / h);
     ceiling.scale.x = hw * 2; ceiling.position.y = top + .05;
     placeShowcase();
+    if (bricks.length && Math.abs(camera.aspect - builtAspect) > .12) {
+      if (levelBroken === 0 && (phase === 'serve' || phase === 'intro' || phase === 'warp') && levels[level]) {
+        const vis = levelGroup.visible, cur = level;
+        clearLevel(); buildLevel(cur); levelGroup.visible = vis;
+        if (!vis) setAlpha(levelGroup, 0);
+        if (phase === 'serve') serve();
+      } else {
+        // Keep every remaining brick reachable inside the walls after an orientation change.
+        for (const b of bricks) if (b.alive) {
+          if (b.w > hw * 1.8) { const s = hw * 1.8 / b.w; b.obj.scale.x *= s; b.w *= s; }
+          const lim = Math.max(0, hw - b.w / 2 - .15);
+          b.hx = clamp(b.hx, -lim, lim); b.x = clamp(b.x, -lim, lim); b.obj.position.x = b.x;
+        }
+      }
+    }
   }
 
   function flushRetired() { retired.forEach(f => f()); retired = []; }
@@ -461,7 +481,11 @@ export function createArena(host: HTMLElement, ev: ArenaEvents): Arena | null {
     // Text kept just under the bloom threshold: it stays crisp instead of glowing.
     x.fillStyle = slot.kind === CTA ? '#000000' : slot.kind === TAG ? `#${color.clone().lerp(white, .3).getHexString()}`
       : slot.kind === TITLE ? '#e6e6e6' : slot.kind === STORY ? '#aab3b5' : slot.kind === WHO ? '#7f8a8d' : '#c9d1d4';
-    x.font = fontOf(slot.kind, t.size * k * sx); x.textAlign = 'center'; x.textBaseline = 'middle'; x.direction = opts.rtl ? 'rtl' : 'ltr';
+    const basePx = t.size * k * sx;
+    x.font = fontOf(slot.kind, basePx);
+    const maxTextW = Math.max(8, cw - t.pad * 2 * k * sx), measured = x.measureText(slot.text).width;
+    if (measured > maxTextW) x.font = fontOf(slot.kind, basePx * (maxTextW / measured));
+    x.textAlign = 'center'; x.textBaseline = 'middle'; x.direction = opts.rtl ? 'rtl' : 'ltr';
     x.fillText(slot.text, cw / 2, ch / 2 + ch * .04);
     const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = aniso;
     // No box behind the text: the words float in space like a page's content, without the page.
@@ -474,7 +498,8 @@ export function createArena(host: HTMLElement, ev: ArenaEvents): Arena | null {
   // and with `beside` every section that is wide enough does (shorter sections, so the page can be larger).
   // y is measured down from the page's top edge; text runs from the start edge (the right one in Arabic).
   function plan(L: LevelSpec, k: number, stacked: boolean, beside: boolean) {
-    const pageW = Math.min(hw * 2 * .9, 40), pad = .2 * k, innerW = pageW - pad * 2, gap = .14 * k;
+    const narrow = camera.aspect < .9;
+    const pageW = Math.min(hw * 2 * (narrow ? .92 : .9), 40), pad = .2 * k, innerW = pageW - pad * 2, gap = .14 * k;
     const dir = opts.rtl ? -1 : 1, start = -dir * innerW / 2;
     const slots: Slot[] = [];
     let y = -pad;
@@ -482,7 +507,7 @@ export function createArena(host: HTMLElement, ev: ArenaEvents): Arena | null {
       const th = TILE[kind]!.h * k;
       let x = x0;
       for (const text of texts) {
-        const tw = tileWidth(text, kind, k);
+        const tw = Math.min(width, tileWidth(text, kind, k));
         if (x !== x0 && Math.abs(x - x0) + tw > width) { x = x0; y -= th + gap; }
         slots.push({ kind, text, ex, x: x + dir * tw / 2, y: y - th / 2, w: tw, h: th });
         x += dir * (tw + gap);
@@ -490,19 +515,20 @@ export function createArena(host: HTMLElement, ev: ArenaEvents): Arena | null {
       if (texts.length) y -= th + gap;
     };
 
-    const navH = TILE[NAV]!.h * k, navY = y - navH / 2, logo = 'MuséArcade', logoW = tileWidth(logo, NAV, k);
+    const navH = TILE[NAV]!.h * k, navY = y - navH / 2, logo = 'MuséArcade', logoW = Math.min(innerW * .48, tileWidth(logo, NAV, k));
     slots.push({ kind: NAV, text: logo, ex: 0, x: start + dir * logoW / 2, y: navY, w: logoW, h: navH });
     let end = -start;
     for (const text of [String(L.year), ...Array.from(new Set(L.exhibits.map(e => e.tag)))]) {
       const tw = tileWidth(text, NAV, k);
+      if (Math.abs(end - start) - tw < logoW + gap * 3) break;
       slots.push({ kind: NAV, text, ex: 0, x: end - dir * tw / 2, y: navY, w: tw, h: navH });
       end -= dir * (tw + gap * 2);
     }
     y -= navH + .25 * k;
     const rule = y;
-    y -= .5 * k;
+    y -= (narrow ? .36 : .5) * k;
 
-    const n = L.exhibits.length, colGap = 1.2 * k;
+    const n = L.exhibits.length, colGap = (narrow ? .55 : 1.2) * k;
     const groups = stacked || n === 1 ? [L.exhibits.map((_, i) => i)] : L.exhibits.map((_, i) => [i]);
     const colW = (innerW - colGap * (groups.length - 1)) / groups.length;
     const top0 = y;
@@ -511,17 +537,23 @@ export function createArena(host: HTMLElement, ev: ArenaEvents): Arena | null {
       const x0 = start + dir * gi * (colW + colGap);
       y = top0;
       group.forEach((ex, j) => {
-        const e = L.exhibits[ex], side = (beside || groups.length === 1 && group.length === 1) && colW > (beside ? 12.5 : 15) * k, R = (side ? 4.6 : 3.2) * k;
-        if (j) y -= .6 * k;
+        const e = L.exhibits[ex];
+        const compactSide = narrow && beside && colW > 8.2 * k;
+        const wideSide = (beside || groups.length === 1 && group.length === 1) && colW > (beside ? 12.5 : 15) * k;
+        const side = compactSide || wideSide;
+        const R = (compactSide ? 2.45 : wideSide ? 4.6 : narrow ? 2.75 : 3.2) * k;
+        if (j) y -= (narrow ? .44 : .6) * k;
         const cx = side ? x0 + dir * (colW - R / 2) : x0 + dir * R / 2, imageBottom = y - R;
         slots.push({ kind: PART, text: '', ex, x: cx, y: y - R / 2, w: R, h: R });
         const tw = side ? colW - R - colGap : colW;
-        if (!side) y -= R + .3 * k;
+        const storyMax = Math.max(16, Math.min(30, Math.floor(tw / k * 4.5)));
+        const whoMax = Math.max(20, Math.min(36, Math.floor(tw / k * 6.2)));
+        if (!side) y -= R + .26 * k;
         rows([e.tag], TAG, ex, x0, tw); y -= .06 * k;
         rows(e.title.split(/\s+/).filter(Boolean), TITLE, ex, x0, tw); y -= .1 * k;
-        rows(chunks(e.text, 30), STORY, ex, x0, tw); y -= .16 * k;
+        rows(chunks(e.text, storyMax), STORY, ex, x0, tw); y -= .14 * k;
         rows([e.cta], CTA, ex, x0, tw); y -= .06 * k;
-        rows(chunks(e.who, 36), WHO, ex, x0, tw);
+        rows(chunks(e.who, whoMax), WHO, ex, x0, tw);
         if (side) y = Math.min(y, imageBottom);
       });
       bottom = Math.min(bottom, y);
@@ -561,14 +593,18 @@ export function createArena(host: HTMLElement, ev: ArenaEvents): Arena | null {
   }
 
   function buildLevel(i: number) {
-    const L = levels[i];
-    const yLow = PADDLE_Y + MIN_GAP, yTop = top - .3, avail = yTop - yLow;
+    const L = levels[i], narrow = camera.aspect < .9;
+    builtAspect = camera.aspect;
+    const yLow = padY + (narrow ? 6.4 : MIN_GAP), yTop = top - .3, avail = yTop - yLow;
     let best: (ReturnType<typeof plan> & { k: number }) | null = null;
+    const stackChoices = L.exhibits.length > 1 ? (narrow ? [true] : [false, true]) : [false];
+    const besideChoices = narrow || L.exhibits.length > 1 ? [false, true] : [false];
     // Every layout is tried at its largest scale that fits; the largest wins.
-    for (const stacked of L.exhibits.length > 1 ? [false, true] : [false]) for (const beside of L.exhibits.length > 1 ? [false, true] : [false]) {
+    for (const stacked of stackChoices) for (const beside of besideChoices) {
       for (let k = 2.2; k >= .4; k -= .04) {
         const p = plan(L, k, stacked, beside);
-        if (p.height - p.pad <= avail || k - .04 < .4) { if (!best || k > best.k) best = { k, ...p }; break; }
+        const fitsX = p.slots.every(s => Math.abs(s.x) + s.w / 2 <= hw - .08);
+        if ((p.height - p.pad <= avail && fitsX) || k - .04 < .4) { if (!best || k > best.k) best = { k, ...p }; break; }
       }
     }
     const { k, slots, pageW, rule, height } = best!;
@@ -587,7 +623,7 @@ export function createArena(host: HTMLElement, ev: ArenaEvents): Arena | null {
 
   function serve() {
     active = null;
-    balls = [{ x: pad.x, y: PADDLE_Y + PADDLE_R + BALL_R + .02, vx: 0, vy: 0, trail: [] }];
+    balls = [{ x: pad.x, y: padY + PADDLE_R + BALL_R + .02, vx: 0, vy: 0, trail: [] }];
     setPhase('serve');
   }
 
@@ -598,7 +634,9 @@ export function createArena(host: HTMLElement, ev: ArenaEvents): Arena | null {
   // zooms past the camera, the year's title plays on the empty sky (GameEngine YearCard), then the year
   // arrives from far ahead. `to`: a level index, or the home (no title: the ring comes back from behind).
   function travel(to: number | 'home') {
-    active?.kill(); hideBalls(); flushRetired();
+    active?.kill(); gsap.killTweensOf(fx); gsap.killTweensOf(showcase.scale); gsap.killTweensOf(stars.material);
+    stars.material.opacity = 1; showcase.scale.setScalar(1);
+    hideBalls(); flushRetired();
     const fromHome = phase === 'attract', old = fromHome ? null : retire(), home = to === 'home';
     if (!fromHome) { showcase.visible = false; homeRig.position.z = 0; } // a dive from the home may have been cut short
     const tl = gsap.timeline(); active = tl;
@@ -706,8 +744,8 @@ export function createArena(host: HTMLElement, ev: ArenaEvents): Arena | null {
 
   function catchPower(d: Drop) {
     const p = POWERS[d.kind];
-    tone('power'); pop(d.x, PADDLE_Y + 1.3, opts.powerNames[d.kind] ?? p.id, true);
-    wave(d.x, PADDLE_Y + .2, 2.4, new THREE.Color(p.color), .5);
+    tone('power'); pop(d.x, padY + 1.3, opts.powerNames[d.kind] ?? p.id, true);
+    wave(d.x, padY + .2, 2.4, new THREE.Color(p.color), .5);
     switch (p.id) {
       case 'multi': {
         const base = balls[0]; if (!base) break;
@@ -716,7 +754,7 @@ export function createArena(host: HTMLElement, ev: ArenaEvents): Arena | null {
         break;
       }
       case 'life':
-        if (opts.mode === 'rush') { rushLeft += 10; pop(d.x, PADDLE_Y + 2.2, '+10 s', true); } else lives++;
+        if (opts.mode === 'rush') { rushLeft += 10; pop(d.x, padY + 2.2, '+10 s', true); } else lives++;
         emitHud(); break;
       default: pw[p.id] = p.seconds; emitPowers();
     }
@@ -765,7 +803,7 @@ export function createArena(host: HTMLElement, ev: ArenaEvents): Arena | null {
 
   function loseLife() {
     combo = 0; clearPowers(); tone('boss'); shake = .7; fx.flash = .008;
-    if (opts.mode === 'rush') { rushLeft -= RUSH_MISS; pop(pad.x, PADDLE_Y + 1.5, `−${RUSH_MISS} s`, true); }
+    if (opts.mode === 'rush') { rushLeft -= RUSH_MISS; pop(pad.x, padY + 1.5, `−${RUSH_MISS} s`, true); }
     else if (opts.mode !== 'zen') lives--;
     emitHud();
     if (lives <= 0 || (opts.mode === 'rush' && rushLeft <= 0)) { finish(false); return; }
@@ -830,7 +868,7 @@ export function createArena(host: HTMLElement, ev: ArenaEvents): Arena | null {
     }
 
     // Paddle: eased towards the pointer (or keys), leaning into the motion.
-    const pwid = pw.wide > 0 ? padBase() * 1.5 : padBase();
+    const pwid = pw.wide > 0 ? Math.min(padBase() * 1.5, hw * 1.38) : padBase();
     pad.w += (pwid - pad.w) * (1 - Math.exp(-dt * 10));
     if (pad.left) pad.target -= 24 * dt; if (pad.right) pad.target += 24 * dt;
     pad.target = clamp(pad.target, -hw + pad.w / 2 + .15, hw - pad.w / 2 - .15);
@@ -843,12 +881,15 @@ export function createArena(host: HTMLElement, ev: ArenaEvents): Arena | null {
     const drift = DIFF[opts.difficulty].drift;
     for (const b of bricks) {
       if (!b.alive) continue;
-      if (drift) { b.x = b.hx + Math.sin(clock * .8 + b.phase) * drift; b.obj.position.x = b.x; }
+      if (drift) {
+        const maxDrift = Math.min(drift, Math.max(0, hw - Math.abs(b.hx) - b.w / 2 - .12));
+        b.x = b.hx + Math.sin(clock * .8 + b.phase) * maxDrift; b.obj.position.x = b.x;
+      }
       if (b.kind === PART && !reduced) b.obj.position.y = b.y + Math.sin(clock * 1.5 + b.ex) * .07;
     }
 
     // Balls.
-    const sp = speed(), py = PADDLE_Y + PADDLE_R;
+    const sp = speed(), py = padY + PADDLE_R;
     for (const ball of balls) {
       if (phase === 'serve') { ball.x = pad.x; ball.y = py + BALL_R + .02; continue; }
       if (phase !== 'live') continue;
@@ -858,11 +899,11 @@ export function createArena(host: HTMLElement, ev: ArenaEvents): Arena | null {
         if (ball.x < -hw + BALL_R) { ball.x = -hw + BALL_R; ball.vx = Math.abs(ball.vx); }
         if (ball.x > hw - BALL_R) { ball.x = hw - BALL_R; ball.vx = -Math.abs(ball.vx); }
         if (ball.y > top - BALL_R) { ball.y = top - BALL_R; ball.vy = -Math.abs(ball.vy); }
-        if (ball.vy < 0 && ball.y - BALL_R <= py && ball.y + BALL_R >= PADDLE_Y - PADDLE_R && Math.abs(ball.x - pad.x) <= pad.w / 2 + BALL_R) {
+        if (ball.vy < 0 && ball.y - BALL_R <= py && ball.y + BALL_R >= padY - PADDLE_R && Math.abs(ball.x - pad.x) <= pad.w / 2 + BALL_R) {
           const a = clamp((ball.x - pad.x) / (pad.w / 2), -1, 1) * 1.05 + rand(-.06, .06);
           ball.vx = Math.sin(a) * sp; ball.vy = Math.cos(a) * sp; ball.y = py + BALL_R;
           tone('paddle'); if (combo) { combo = 0; emitHud(); }
-          wave(ball.x, PADDLE_Y + .2, 1.4, BALL_TINT, .35);
+          wave(ball.x, padY + .2, 1.4, BALL_TINT, .35);
           if (!reduced) gsap.fromTo(paddle.scale, { y: .6, x: 1.06 }, { y: 1, x: 1, duration: .45, ease: 'elastic.out(1,.35)' });
         }
         let hit = false;
@@ -920,7 +961,7 @@ export function createArena(host: HTMLElement, ev: ArenaEvents): Arena | null {
     // Power-ups fall, spinning.
     drops = drops.filter(d => {
       d.y -= 4.6 * dt; d.obj.position.set(d.x, d.y, 0); d.body.rotation.x += dt * 5; d.obj.rotation.z = Math.sin(clock * 4 + d.x) * .12;
-      if (Math.abs(d.y - PADDLE_Y) < .55 && Math.abs(d.x - pad.x) < pad.w / 2 + .5 && live()) { scene.remove(d.obj); catchPower(d); return false; }
+      if (Math.abs(d.y - padY) < .65 && Math.abs(d.x - pad.x) < pad.w / 2 + .55 && live()) { scene.remove(d.obj); catchPower(d); return false; }
       if (d.y < -HALF_H - 1) { scene.remove(d.obj); return false; }
       return true;
     });
@@ -999,7 +1040,9 @@ export function createArena(host: HTMLElement, ev: ArenaEvents): Arena | null {
       const at = clamp(o.startLevel, 0, levels.length - 1);
       // Restarting the year on screen: rebuilt in place, no dive and no year title.
       if (phase !== 'attract' && at === level && levelGroup.children.length) {
-        active?.kill(); active = null; hideBalls(); clearLevel(); fx.warp = 0; fx.scenery = 0;
+        active?.kill(); active = null; gsap.killTweensOf(fx); gsap.killTweensOf(showcase.scale); gsap.killTweensOf(stars.material);
+        stars.material.opacity = 1;
+        hideBalls(); clearLevel(); fx.warp = 0; fx.scenery = 0;
         showcase.visible = false; homeRig.position.z = 0; // in case the dive from the home was cut short
         levelGroup.position.z = 0; buildLevel(at); emitHud(); serve();
         return;
@@ -1007,8 +1050,14 @@ export function createArena(host: HTMLElement, ev: ArenaEvents): Arena | null {
       if (phase === 'attract') tone('pair');
       travel(at);
     },
-    aim(clientX, clientY) {
+    aim(clientX, clientY, snap) {
       pad.target = (clientX / w * 2 - 1) * hw;
+      if (snap) {
+        const clamped = clamp(pad.target, -hw + pad.w / 2 + .15, hw - pad.w / 2 - .15);
+        pad.x += (clamped - pad.x) * .65;
+        paddle.position.x = pad.x;
+        if (phase === 'serve' && balls[0]) balls[0].x = pad.x;
+      }
       look.x = clientX / w * 2 - 1; if (clientY !== undefined) look.y = clientY / h * 2 - 1;
     },
     keys(left, right) { pad.left = left; pad.right = right; },
