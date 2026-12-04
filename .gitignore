@@ -28,3 +28,5 @@ Thumbs.db
 
 # Existing project-specific ignore rule
 fichire
+
+/.taste-skill/
