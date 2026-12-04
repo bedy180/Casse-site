@@ -1,15 +1,11 @@
-# GameStore — la boutique de jeux vidéo qui devient un casse-briques
+# MuséArcade — Le Musée des réussites de l’Humanité (2006 → 2046) en casse-briques 3D
 
-GameStore est un site web de boutique de jeux vidéo (consoles, jeux, PC gaming, accessoires…) qui cache un jeu :
-en un clic, **le site lui-même devient le niveau d'un casse-briques**. Les titres, paragraphes, boutons, cartes
-produits et même la manette 3D de la page d'accueil deviennent des briques à détruire avec une balle et une raquette.
+**MuséArcade** revisite le classique casse-briques en 3D pour le défi **« Casse-site » (Site breaker)** de **Capgemini**, en s'appuyant directement sur le sujet national de la **Nuit de l'Info 2026** (*Le Musée des réussites de l'Humanité, de 2006 à 2046*).
 
-Le projet mélange donc deux choses dans une seule page :
+Le projet réunit deux expériences complémentaires :
 
-1. **Un vrai site vitrine** : catalogue de 26 produits, filtre par catégorie, panier, commande de démonstration,
-   trois langues (anglais, français, arabe), thème clair / sombre.
-2. **Un jeu d'arcade** (« mode Casse-site ») qui utilise les éléments HTML de ce site comme briques : ils flottent,
-   esquivent la balle, se brisent, et la difficulté augmente d'étape en étape.
+1. **Une galerie interactive du Musée 2046** : 24 avancées majeures réparties sur 20 années clés (de 2007 à 2046) et 10 domaines scientifiques ou sociétaux, consultables sous forme de fiches détaillées (avec sources Wikipédia pour les découvertes réelles jusqu'en 2026, et récits clairement identifiés comme *« Souvenirs du futur / Fiction »* après 2026).
+2. **Un casse-site d'arcade en 3D** : au lancement d'une partie, la page d'accueil plonge vers la caméra et chaque année devient **une page web reconstruite dans l'espace 3D** où tout se détruit — barre de navigation, étiquettes de catégorie, mots du titre un par un, paragraphes d'histoire, bouton d'action et modèle 3D de l'invention découpé en fragments.
 
 ---
 
@@ -20,31 +16,24 @@ Le projet mélange donc deux choses dans une seule page :
 - [Lancer le projet](#lancer-le-projet)
 - [Structure des fichiers](#structure-des-fichiers)
 - [Architecture](#architecture)
-- [Le site boutique](#le-site-boutique)
-- [Le jeu](#le-jeu)
-- [La manette 3D](#la-manette-3d)
-- [Effets visuels et sonores](#effets-visuels-et-sonores)
-- [Langues, thèmes et accessibilité](#langues-thèmes-et-accessibilité)
-- [Performances](#performances)
+- [Mécaniques de jeu](#mécaniques-de-jeu)
+- [Modèles 3D procéduraux et effets](#modèles-3d-procéduraux-et-effets)
+- [Langues et accessibilité](#langues-et-accessibilité)
 - [Données enregistrées dans le navigateur](#données-enregistrées-dans-le-navigateur)
-- [Historique des évolutions](#historique-des-évolutions)
-- [Limites connues et pistes d'amélioration](#limites-connues-et-pistes-damélioration)
 
 ---
 
 ## Aperçu des fonctionnalités
 
-| Partie | Ce qu'elle fait |
+| Partie | Description |
 |---|---|
-| Page d'accueil | Titre, texte d'accroche, bouton « Jouer au casse-briques » et une **manette de jeu en 3D qui tourne** sur un socle lumineux |
-| Catalogue | 26 produits répartis en 7 catégories, avec image, plateforme, prix en euros et bouton « Ajouter au panier » |
-| Panier | Quantités modifiables (+ / − / retirer), total, confirmation d'une commande de démonstration |
-| Guide d'achat | Section d'information sur les plateformes (PC, PS5, Xbox, Switch) |
-| Jeu | Casse-briques en 3 étapes sur les éléments de la page, 3 niveaux de difficulté, bonus, combos, briques « boss », meilleur score |
-| Lancement du jeu | Animation « manette connectée » : la manette 3D s'appaire, puis une vague de lumière réveille la page |
-| Ambiance du jeu | « Arène néon » : fond bleu nuit, néons turquoise et violet, particules de lumière |
-| Langues | Anglais, français, arabe (avec affichage de droite à gauche) |
-| Thèmes | Sombre et clair (la partie est toujours en sombre) |
+| **Accueil & Musée** | Anneau 3D de reliques en arrière-plan (*attract mode*), sélection directe du mode de jeu, grille des 20 années jouables et ouverture des fiches complètes de chaque invention |
+| **Fiches d'exposition** | Fenêtre modale (`<dialog>`) présentant l'histoire complète, les auteurs, le lieu, le lien Wikipédia (découvertes réelles) et la navigation vers les réalisations liées |
+| **Pages-niveaux 3D** | 1 année = 1 niveau mis en page comme un site web 3D (barre de navigation, carte 3D découpée en grille 3×3, tags, titre mot à mot, texte, bouton, auteurs) |
+| **Destruction physique** | Les briques de texte se déchirent en éclats irréguliers qui tombent sous la gravité ; les morceaux de reliques 3D se détachent jusqu'à l'onde de choc finale |
+| **4 modes de jeu** | **Histoire** (2007 → 2046), **Infini** (boucle accélérée), **Rush** (contre-la-montre), **Zen** (vies illimitées) |
+| **6 bonus (capsules)** | Multi-balle, Raquette large, Ralenti, Boule de feu, Balle guidée, Vie bonus |
+| **3 langues (dont RTL)** | Français, anglais et arabe (interface et mise en page 3D des niveaux inversées de droite à gauche) |
 
 ---
 
@@ -52,41 +41,34 @@ Le projet mélange donc deux choses dans une seule page :
 
 | Technologie | Rôle |
 |---|---|
-| **Next.js 14** (App Router) | Framework React, rendu de la page, build et déploiement |
-| **React 18** | Interface : site, HUD, menus, écrans de fin |
-| **TypeScript 5** | Typage de tout le code |
-| **Canvas 2D** | Rendu du jeu : balle, raquette, particules, vague de lumière |
-| **Web Animations API** (`element.animate`) | Animations des éléments HTML (destruction, illumination, rebonds) |
-| **three.js 0.187** | La manette 3D de la page d'accueil, modélisée entièrement en code |
-| **Web Audio API** | Tous les sons sont synthétisés en direct (aucun fichier audio) |
-| **CSS** (fichiers `globals.css` et `game.css`) | Style du site, du jeu et de l'arène néon |
-| **Vercel** | Hébergement prévu (`vercel.json`) |
+| **Next.js 14** (App Router) | Framework React, rendu, découpage du bundle et déploiement |
+| **React 18** | Page d'accueil, fiches du musée, HUD, menus de réglages, pause et résultats |
+| **TypeScript 5** | Typage statique de l'ensemble du projet |
+| **Three.js 0.187** | Scène 3D, reliques procédurales, découpe par plans de clipping WebGL, post-traitement (`UnrealBloomPass`, `RGBShiftShader`) |
+| **GSAP 3.15** | Transitions de plongée caméra, carte d'année en voxels 3D et rebonds élastiques |
+| **Web Audio API** | Synthèse sonore temps réel (aucun fichier audio externe) |
+| **CSS & Tailwind Base** | Design sombre néon (*Epilogue* + *JetBrains Mono*), animations d'interface |
+| **Vercel** | Configuration d'hébergement (`vercel.json`) |
 
-Aucune base de données ni serveur d'API : tout fonctionne dans le navigateur.
+Aucune base de données ni serveur externe : tout fonctionne côté navigateur.
 
 ---
 
 ## Lancer le projet
 
-Prérequis : **Node.js 18.17 ou plus récent** et npm.
+Prérequis : **Node.js 18.17+** et `npm`.
 
 ```bash
 npm install
-```
-
-```bash
 npm run dev
 ```
 
-Le site est alors disponible sur `http://localhost:3000`.
+L'application est accessible sur `http://localhost:3000`.
 
-Pour une version de production :
+Build et lancement de production :
 
 ```bash
 npm run build
-```
-
-```bash
 npm start
 ```
 
@@ -100,338 +82,119 @@ npx tsc --noEmit -p .
 
 ## Structure des fichiers
 
-```
+```text
 app/
-  layout.tsx        Squelette HTML, titre « GameStore », métadonnées de partage, polices
-  page.tsx          Page unique : garde la langue, le thème et l'état du jeu, assemble le site et le jeu
-  globals.css       Style du site boutique (navigation, accueil, catalogue, panier, logo…)
-  game.css          Style du jeu : HUD, menus, bannières, arène néon, toast « Manette connectée »
+  layout.tsx             Métadonnées « MuséArcade », polices Epilogue & JetBrains Mono
+  page.tsx               Point d'entrée client : état de la langue (FR / EN / AR) et direction LTR/RTL
+  globals.css            Styles de la page d'accueil, de la grille des années et des fiches du musée
+  game.css               Styles du HUD, de la carte voxel d'année, des bonus actifs et des modales
 
 components/
-  TargetSite.tsx    Le site boutique ; marque chaque élément cassable (data-breakable)
-  GameEngine.tsx    Le moteur du jeu : boucle, physique, collisions, score, HUD, menus, écrans de fin
-  fx.ts             Effets du canevas : vague de lumière, particules d'ambiance, lueurs
-  sound.ts          Sons synthétisés (raquette, brique, bonus, boss, appairage, vague)
-  HeroPad.tsx       Charge la manette 3D à la demande (avec une image de secours sans WebGL)
-  padScene.ts       La scène three.js : manette, socle, lumières, animation, réaction à l'appairage
-  LanguageSelect.tsx  Sélecteur de langue EN / FR / AR
+  HomePage.tsx           Page d'accueil du musée : navigation, modes, grille des années, légende des bonus
+  ExhibitSheet.tsx       Fiche détaillée (<dialog>) d'une découverte ou fiction du musée
+  GameEngine.tsx         Orchestration du jeu : HUD, carte d'année en voxels 3D, entrées clavier/souris/tactile, menus
+  yearArena.ts           Moteur 3D Three.js : génération des pages-niveaux, physique 2D sur plan z=0, reliques, éclats
+  PowerIcon.tsx          Rendu SVG unifié des icônes de bonus
+  LanguageSelect.tsx     Sélecteur de langue EN / FR / AR
+  sound.ts               Synthétiseur Web Audio (raquette, casse, combo, bonus, transition, perte de balle)
 
 lib/
-  store.ts          Catalogue (produits, catégories, prix) et textes du site dans les 3 langues
-  i18n.ts           Textes du jeu dans les 3 langues (étapes, niveaux, menus, messages)
+  museum.ts              Données trilingues des 4 salles (2006–2046), 10 catégories et 24 inventions
+  powers.ts              Définition des 6 bonus et des 4 modes de jeu
+  i18n.ts                Traductions trilingues de l'accueil, du HUD et des écrans du jeu
 
 public/
-  products/         Images des produits (format .webp)
-  gaming/, brandak/ Images d'illustration et de partage
+  musearcade.svg         Icône du projet
 ```
-
-Environ 2 900 lignes de code au total, dont environ 800 pour le moteur du jeu.
 
 ---
 
 ## Architecture
 
-### Une page, deux couches
+### Superposition Accueil + Arène 3D
 
-`app/page.tsx` affiche deux composants l'un sur l'autre :
+`GameEngine.tsx` monte en permanence le canevas WebGL (`yearArena.ts`, importé dynamiquement) sous l'interface :
 
-- **`TargetSite`** : le site normal, en HTML. Chaque élément destructible porte des attributs :
-  - `data-breakable="true"` : c'est une brique ;
-  - `data-points` : les points qu'elle rapporte ;
-  - `data-type` : `normal`, `multiball`, `laser` ou `boss` ;
-  - et chaque section porte `data-stage` (0, 1 ou 2) pour dire à quelle étape elle appartient.
-- **`GameEngine`** : une couche posée par-dessus, avec deux canevas transparents (un net, un flou à demi-résolution),
-  le HUD, les menus et les écrans de fin.
-
-Le moteur ne connaît pas le contenu du site : au lancement, il **scanne la page** à la recherche des éléments
-`data-breakable`, mesure leur position à l'écran et en fait des briques. N'importe quel élément HTML peut donc
-devenir une brique simplement en ajoutant ces attributs.
-
-### Les états du jeu
-
-Le jeu passe par six états (`Mode`) : `idle` (site normal) → `setup` (menu de réglages) → `playing` ↔ `paused`
-→ `won` ou `over` (écran de fin). Pendant une partie, des classes sont ajoutées sur la balise `<html>` pour que
-le CSS du site se transforme :
-
-| Classe | Effet |
-|---|---|
-| `game-active` | Partie en cours : curseur caché, contours sur les briques, navigation masquée |
-| `cs-intro` | Pendant l'appairage : projecteur sur la manette, reste de la page assombri |
-| `cs-arena` | Arène néon : fond, couleurs et HUD turquoise / violet |
-| `data-cs-stage` | Numéro de l'étape en cours : les autres étapes sont estompées |
-
-### La boucle de jeu
-
-Tout l'état de la partie (balles, briques, particules, score…) est rangé dans **un seul objet mutable** au lieu de
-l'état React, pour que la boucle `requestAnimationFrame` ne dépende jamais d'un rendu React. React ne se met à jour
-que pour le HUD (score, vies, combo) et les menus. À chaque image :
-
-1. les briques flottantes calculent leur nouvelle position (ressort amorti + esquive) et l'écrivent dans le style ;
-2. leurs positions à l'écran sont relues une seule fois, pour que les collisions correspondent à ce qu'on voit ;
-3. la caméra fait défiler la page pour garder l'étape en cours visible ;
-4. la balle avance en plusieurs sous-pas (pour ne jamais traverser une brique) et rebondit ;
-5. les effets et le dessin sont mis à jour sur les deux canevas.
+- **Mode `idle` / `setup` (Accueil)** : l'arène tourne en arrière-plan (*attract mode*) avec un tunnel d'anneaux néon, un champ d'étoiles et un carrousel des 10 reliques 3D tout en laissant la page HTML (`HomePage.tsx`) entièrement navigable et accessible.
+- **Plongée vers une année (`leaveSite` + `travel`)** : au clic sur *« Lancer la partie »* (ou sur une année précise), la page HTML zoome vers l'avant et s'efface pendant que la caméra traverse l'anneau 3D. Une **carte d'année en cubes voxels 3D** (`YearCard`) s'assemble dans le vide, puis se fissure et s'effondre comme une brique avant l'apparition de la page 3D de l'année.
+- **Mise en page adaptative des briques (`plan` & `buildLevel`)** : pour chaque année, le moteur compose dynamiquement une page web 3D (1 ou 2 colonnes, image à côté ou au-dessus, sens LTR ou RTL) à l'échelle optimale afin de toujours préserver une zone de réaction confortable au-dessus de la raquette.
 
 ---
 
-## Le site boutique
-
-- **Catalogue** : 26 produits dans 7 catégories (consoles, jeux vidéo, PC et composants, périphériques,
-  cartes et abonnements, mobilier et setup, produits dérivés). Les prix sont affichés en euros selon la langue
-  (`Intl.NumberFormat`).
-- **Filtre** par catégorie (masqué pendant une partie, où tout le catalogue est affiché).
-- **Panier** dans une fenêtre (`<dialog>`) : ajout, quantité de 1 à 99, suppression, total, puis « commande de
-  démonstration » (aucun paiement réel). Le panier est conservé dans le navigateur.
-- **Logo** : un **G** dessiné avec des briques turquoise, et une balle orange qui sort de son ouverture.
-
----
-
-## Le jeu
+## Mécaniques de jeu
 
 ### Commandes
 
-| Action | Souris / tactile | Clavier |
+| Action | Souris / Tactile | Clavier |
 |---|---|---|
-| Déplacer la raquette | Bouger la souris ou le doigt | ← → ou A / D |
-| Lancer la balle | Clic sur la page | Entrée ou ↑ |
-| Pause / reprise | Bouton pause du HUD | Espace, Échap ou P |
+| Déplacer la raquette | Déplacer la souris ou glisser le doigt | `←` `→` ou `A` / `D` |
+| Lancer la balle | Clic / toucher l'écran | `Espace`, `Entrée` ou `↑` |
+| Passer à l'année suivante (dès 70 % détruit) | Bouton « Année suivante » du HUD | `N` |
+| Pause / Reprise | Bouton pause du HUD | `Échap` ou `P` (`Espace` pour reprendre) |
+| Démarrage / Relance rapide | Bouton principal | `F` |
+| Raccourci démonstration jury (destruction en chaîne) | — | `Maj + N` (`Shift + N`) |
 
-### Réglages avant la partie
+### Modes de jeu
 
-- **Difficulté** :
+| Mode | Règle |
+|---|---|
+| **Histoire** (`story`) | Traverser les 20 années dans l'ordre, de 2007 à 2046 (ou depuis l'année choisie sur l'accueil) |
+| **Infini** (`endless`) | Les années bouclent indéfiniment avec une vitesse accrue à chaque tour (+12 % par tour) |
+| **Rush** (`rush`) | Départ avec 90 secondes : chaque année franchie ajoute +20 s, une balle perdue retire 5 s |
+| **Zen** (`zen`) | Vies illimitées (`∞`) pour explorer et tout briser à son rythme |
 
-  | Niveau | Vitesse de la balle | Taille de la raquette |
-  |---|---|---|
-  | Chill | × 0,65 | × 1,45 |
-  | Normal | × 1 | × 1 |
-  | Chaos | × 1,65 | × 0,6 |
+### Niveaux de difficulté
 
-- **Vies** : 1, 3 ou 5.
-- **Bonus** : activés ou non.
-- **Son** : activé ou non.
-
-### Les 3 étapes
-
-La page est découpée en trois étapes jouées l'une après l'autre ; la caméra descend automatiquement vers
-l'étape suivante :
-
-| Étape | Partie du site | Éléments à casser (environ) |
-|---|---|---|
-| 1. The Hero | La section du haut (titre, texte, boutons, manette 3D) | 8 |
-| 2. The Gallery | Le catalogue (images et noms des produits) | 56 |
-| 3. The Finale | Guide d'achat, commandes démo et pied de page | 14 |
-
-Les éléments des autres étapes sont estompés pour qu'on voie clairement ce qu'il faut casser.
-
-### Des briques vivantes
-
-Les éléments ne restent pas immobiles : ils **flottent** et, selon le palier, **esquivent la balle**. Chaque
-élément est relié à sa place par un ressort amorti ; la balle le repousse quand elle approche, en anticipant sa
-trajectoire de quelques images. Plus l'élément est grand, plus il est lourd et lent.
-
-Il y a 5 paliers de comportement :
-
-| Palier | Nom affiché | Comportement |
-|---|---|---|
-| 0 | La page flotte | Lévitation douce, pas d'esquive |
-| 1 | Ils sentent la balle | Esquive légère quand la balle est proche |
-| 2 | Ils esquivent la balle | Esquive plus forte, ils regardent plus loin devant |
-| 3 | Ils lisent tes tirs | Ils sortent de la trajectoire de la balle |
-| 4 | Mode intouchable | Esquive maximale |
-
-Le palier dépend de l'étape et de la difficulté (la dernière étape monte d'un cran) :
-
-| Difficulté | Étape 1 | Étape 2 | Étape 3 |
+| Difficulté | Vitesse de la balle | Taille de la raquette | Particularité |
 |---|---|---|---|
-| Chill | 0 | 0 | 2 |
-| Normal | 0 | 1 | 3 |
-| Chaos | 1 | 2 | 4 |
+| **Tranquille** (`Chill`) | × 0,80 | × 1,35 | Idéal pour découvrir les expositions |
+| **Normal** | × 1,00 | × 1,00 | Équilibrage standard |
+| **Chaos** | × 1,22 | × 0,78 | Les rangées de briques dérivent latéralement |
 
-Un élément ne peut jamais fuir trop loin : la distance est limitée pour qu'un tir bien centré le touche toujours,
-et il reste à l'écran. Quand la balle s'approche, son contour s'allume en rose.
+### Portail des 70 %, combos et score
 
-**La page se défend** : quand il reste 50 %, puis 20 % des éléments d'une étape, une onde de choc secoue les
-survivants (« La page riposte ! ») et leur esquive devient plus forte. La balle accélère aussi à chaque étape
-(+7 %) et à mesure que l'étape se vide (jusqu'à +30 %).
+- **Combos** : enchaîner les briques sans retoucher la raquette applique un multiplicateur `×2` (dès 3 coups), `×3` (dès 5 coups) et `×5` (dès 8 coups).
+- **Portail à 70 %** : dès que 70 % des briques d'une année sont détruites, le passage vers l'année suivante s'ouvre (`N`, bonus `+250 × niveau`). Détruire **100 %** de la page déclenche automatiquement la transition avec un bonus **PARFAIT** (`+600 × niveau`).
 
-### Types de briques et bonus
+### Les 6 bonus
 
-| Type | Particularité |
-|---|---|
-| `normal` | Se casse en un coup |
-| `boss` | 3 points de vie (« CORE · 3 HP »), un produit sur quatre dans le catalogue |
-| `multiball` | Peut lâcher le bonus **MULTI-BALLE** (deux balles en plus) |
-| `laser` | Peut lâcher **RAQUETTE LARGE** (10 s) ou **LASER** (8 s, la raquette tire) |
+Chaque modèle 3D d'invention entièrement brisé lâche une capsule (et certaines briques de texte également, selon un tirage sans doublon immédiat) :
 
-### Score
-
-- Chaque élément rapporte ses propres points (par exemple 260 pour le grand titre, 240 pour la manette 3D,
-  80 pour un petit libellé).
-- **Combo** : les briques cassées sans retoucher la raquette multiplient les points (× 2 à partir de 2, × 3 à
-  partir de 3, × 5 à partir de 5).
-- Toucher un boss sans le détruire rapporte 25 points × le multiplicateur.
-- **Bonus d'étape** : 250 × le numéro de l'étape.
-- L'écran de fin affiche le score (compteur animé), le pourcentage de la page détruit, le temps, le meilleur combo
-  et le meilleur score ; un nouveau record est signalé. En cas de victoire, le score peut être copié pour le partager.
-
-### Le lancement : « Manette connectée »
-
-Au clic sur « Lancer la partie », une petite mise en scène d'environ 2 secondes :
-
-1. **0 s** : un projecteur éclaire la manette 3D, le reste de la page s'assombrit. La manette accélère sa rotation
-   et clignote trois fois, avec trois petits bips.
-2. **~0,8 s** : éclat lumineux et carillon, un message « Joueur 1 · Manette connectée » apparaît en haut.
-3. **0,9 s** : une **vague de lumière** part de la manette et traverse l'écran en 1,1 s. Chaque élément touché
-   s'allume d'un contour néon ; ceux de l'étape en cours se mettent à flotter au passage de la vague, les autres
-   font un petit saut. Le fond de l'arène néon s'ouvre en cercle avec la vague.
-4. **~2,3 s** : la bannière de l'étape 1 s'affiche et la balle est prête.
-
-Un clic passe directement à la vague, un deuxième directement au service.
-
-### L'arène néon
-
-Une fois la vague passée, le site prend l'apparence d'une arène :
-
-- fond bleu nuit avec une grille de points discrète et deux lueurs (turquoise et violette) qui dérivent lentement ;
-- particules de lumière qui montent doucement et scintillent, lueur au bas de l'écran ;
-- la balle laisse de petites étincelles néon ;
-- titres, boutons, cartes, HUD et menus en dégradé turquoise → violet ;
-- les écrans de réglages, de pause, de victoire et de défaite reprennent la même palette ;
-- l'arène reste affichée sous l'écran de fin et disparaît quand on revient au site.
+| Bonus | Durée | Effet |
+|---|---|---|
+| **Multi-balle** | Immédiat | Divise la balle en trois (jusqu'à 8 balles simultanées) |
+| **Raquette large** | 12 s | Élargit la raquette de 50 % |
+| **Ralenti** | 10 s | Réduit la vitesse des balles de 38 % |
+| **Boule de feu** | 7 s | Traverse toutes les briques de texte et de reliques sans rebondir |
+| **Balle guidée** | 10 s | Courbe la trajectoire montante de la balle vers la brique la plus proche |
+| **Vie bonus** | Immédiat | Ajoute +1 vie en réserve (ou +10 s en mode Rush) |
 
 ---
 
-## La manette 3D
+## Modèles 3D procéduraux et effets
 
-La manette de la page d'accueil (`components/padScene.ts`) est **modélisée entièrement en code** avec three.js,
-sans fichier 3D à télécharger :
-
-- corps sculpté par extrusion d'une silhouette en courbes de Bézier, avec des bords lissés ;
-- croix directionnelle, boutons, joysticks entourés d'anneaux lumineux, pavé tactile, barre de lumière,
-  gâchettes, poignées ;
-- socle holographique : anneaux néon, arcs qui tournent, faisceau de lumière, particules qui montent, deux formes
-  en fil de fer en orbite ;
-- matériaux réalistes (éclairage d'environnement, vernis satiné) et tonalité « cinéma » (ACES).
-
-Comportement :
-
-- elle **tourne en continu** (un tour toutes les 10 secondes environ) et flotte doucement ;
-- on peut la **faire tourner à la souris ou au doigt** (glisser, ou lancer d'un geste rapide) ;
-- elle penche légèrement vers le pointeur ;
-- ses néons suivent le thème : turquoise en sombre, turquoise plus foncé en clair, turquoise + violet dans l'arène ;
-- au lancement d'une partie, elle joue l'animation d'appairage (accélération, clignotements, éclat) ;
-- c'est aussi une brique : on peut la casser pendant la partie.
-
-Elle est chargée **après** l'affichage de la page (import dynamique), donc three.js ne ralentit pas le premier
-affichage. Si le navigateur ne supporte pas WebGL, une photo de produit la remplace.
+- **10 reliques 3D générées en code** (`relic` dans `yearArena.ts`), une par catégorie du musée : planète annelée (*Astronomie*), orbitales atomiques (*Physique*), fusée (*Espace*), double hélice d'ADN (*Biotechnologies*), icosaèdre neuronal (*IA*), gélule (*Médecine*), éclair extrudé (*Énergie*), éolienne animée (*Climat*), arbre low-poly (*Nature*) et globe connecté (*Société*).
+- **Découpe dynamique en 3×3 (`splitModel`)** : chaque modèle est cloné dans les cellules occupées d'une grille 3×3 et découpé par 4 plans de clipping locaux (`THREE.Plane`) qui suivent le fragment lorsqu'il oscille puis tombe.
+- **Post-traitement et audio** : halo lumineux (`UnrealBloomPass`), aberration chromatique dynamique lors des plongées et de la destruction complète d'une invention (`RGBShiftShader`), et effets sonores synthétisés à la volée (`sound.ts`).
 
 ---
 
-## Effets visuels et sonores
+## Langues et accessibilité
 
-**Canevas** (`components/fx.ts` et `GameEngine.tsx`) :
-
-- éclats de couleur quand une brique se casse, petites traînées quand une brique esquive vite ;
-- vague de lumière du lancement (anneau net + halo flou) ;
-- particules d'ambiance de l'arène ;
-- raquette en dégradé lumineux, balle avec traînée et halo, anneau « prêt à lancer » autour de la balle.
-
-**Éléments HTML** (Web Animations API) :
-
-- destruction : l'élément saute, tourne et tombe en gardant l'élan qu'il avait en flottant ;
-- secousse de la page à chaque impact ;
-- reconstruction animée de la page au début de chaque nouvelle partie.
-
-**Sons** (`components/sound.ts`), tous générés par la Web Audio API :
-
-| Son | Moment |
-|---|---|
-| `paddle` | La balle touche la raquette |
-| `break` | Une brique se casse (plus aigu quand le combo monte) |
-| `power` | Bonus ramassé ou étape terminée |
-| `boss` | Coup sur un boss, vie perdue |
-| `pair` | Appairage de la manette (3 bips + carillon) |
-| `wave` | Départ de la vague de lumière |
-
----
-
-## Langues, thèmes et accessibilité
-
-- **3 langues** : anglais, français, arabe. Tous les textes (site et jeu) sont dans `lib/store.ts` et `lib/i18n.ts`.
-  En arabe, la page passe en lecture de droite à gauche (`dir="rtl"`), y compris la barre de progression et les
-  interrupteurs.
-- **Thème clair / sombre** pour le site. Une partie force toujours le thème sombre.
-- **Mouvement réduit** : si le système demande de réduire les animations (`prefers-reduced-motion`), l'intro, le
-  flottement, les secousses et les effets d'ambiance sont désactivés ; le jeu reste jouable.
-- **Clavier** : le jeu se joue entièrement au clavier ; les menus sont des boîtes de dialogue (`role="dialog"`)
-  avec le focus placé sur le bouton principal ; Échap ferme le menu de réglages.
-- **Lecteurs d'écran** : les canevas sont masqués (`aria-hidden`), les bannières et le message « Manette
-  connectée » sont annoncés (`role="status"`), la manette 3D a une description textuelle.
-- Le jeu se met en **pause automatiquement** quand on change d'onglet.
-
----
-
-## Performances
-
-Le jeu anime des dizaines d'éléments HTML en même temps qu'une scène 3D ; plusieurs optimisations le gardent fluide
-(environ 55 images par seconde mesurées pendant une partie) :
-
-- **état unique hors de React** : la boucle de jeu ne déclenche pas de rendus React à chaque image ;
-- **écriture puis lecture** : les positions sont écrites, puis relues une seule fois par image, pour éviter les
-  recalculs de mise en page répétés ;
-- **deux canevas** : les effets flous sont dessinés sur un canevas à **moitié de résolution** (invisible à l'œil,
-  quatre fois moins de pixels) ; la résolution du canevas net est limitée à 1,5× ;
-- **sprites pré-dessinés** pour les lueurs au lieu de dégradés recalculés pour chaque particule, et particules
-  dessinées par lots de même couleur ;
-- **nombre de particules plafonné** ;
-- **manette 3D économe** : pendant une partie elle passe en résolution 1× et 30 images par seconde (sauf pendant
-  l'appairage) ; elle ne se dessine plus quand elle est hors de l'écran, quand l'onglet est caché ou quand elle a
-  été cassée ;
-- **éléments hors écran ignorés** pour les animations de la vague ;
-- **three.js chargé à la demande** après le premier affichage.
+- **Français, Anglais et Arabe (`dir="rtl"`)** : l'interface HTML comme l'algorithme de mise en page 3D des niveaux (`opts.rtl`) s'adaptent automatiquement au sens de lecture.
+- **Réduction des mouvements (`prefers-reduced-motion`)** : désactive les plongées rapides, secousses d'écran, aberrations chromatiques et oscillations superflues tout en préservant l'intégralité du gameplay.
+- **Navigation clavier et lecteurs d'écran** : modales sémantiques (`<dialog>` et `role="dialog"`), annonces `role="status"`, gestion de l'attribut `inert` sur l'accueil pendant une partie, pause automatique au changement d'onglet, et repli visuel propre (`data-nogl`) si WebGL est indisponible.
 
 ---
 
 ## Données enregistrées dans le navigateur
 
-Tout est stocké en local (`localStorage`), rien n'est envoyé à un serveur :
+Tout est conservé localement dans `localStorage` :
 
 | Clé | Contenu |
 |---|---|
-| `casse-settings` | Réglages du jeu (difficulté, vies, bonus, son) |
-| `casse-best` | Meilleur score |
-| `casse-site-cart-v1` | Contenu du panier |
-
-Les noms de clés gardent l'ancien nom du projet pour ne pas effacer les données déjà enregistrées.
-
----
-
-## Historique des évolutions
-
-Étapes principales du développement :
-
-1. **Site de départ** : boutique avec un casse-briques simple sur les éléments de la page.
-2. **Éléments flottants** : les éléments lévitent et s'écartent de la balle (physique à ressorts, anticipation de
-   la trajectoire).
-3. **Difficulté progressive** : 5 paliers de comportement, combinés aux 3 niveaux de difficulté, pour que chaque
-   étape soit plus dure que la précédente.
-4. **Grand effet de lancement** : une première version avec un météore et un champ de bataille (feu, fumée,
-   braises), puis optimisée (de 26 à 52 images par seconde au moment de l'explosion).
-5. **Écrans de fin** aux couleurs du jeu.
-6. **Manette 3D** qui tourne, à la place de l'ancienne carte produit de la page d'accueil.
-7. **Nouveau lancement « Manette connectée »** et **arène néon** : le thème feu a été entièrement remplacé par une
-   ambiance turquoise / violet assortie à la manette.
-8. **Nouveau nom : GameStore**, avec un logo en briques en forme de G.
-9. **Passage de 4 à 3 étapes** : le guide d'achat et les commandes démo forment une seule étape finale.
-
----
-
-## Limites connues et pistes d'amélioration
-
-- **Pas de vrai paiement ni de serveur** : la commande est une démonstration et le panier reste dans le navigateur.
-- **Pas de tests automatisés** : la vérification se fait par le contrôle des types TypeScript et en jouant.
-- **Le jeu est pensé pour un écran d'ordinateur** ; il fonctionne au doigt sur mobile, mais l'espace de jeu est
-  plus petit.
-- **Quelques textes inutilisés** dans `lib/i18n.ts` (`brandakCopy`) mentionnent encore l'ancien nom.
-- Pistes possibles : tableau des meilleurs scores en ligne, plus de types de briques, sauvegarde de la progression,
-  vraie intégration de paiement.
+| `casse-settings` | Préférences du joueur (mode, difficulté, vies, fréquence des bonus, tremblement, son) |
+| `casse-best-story` | Meilleur score en mode Histoire |
+| `casse-best-endless` | Meilleur score en mode Infini |
+| `casse-best-rush` | Meilleur score en mode Rush |
+| `casse-best-zen` | Meilleur score en mode Zen |
