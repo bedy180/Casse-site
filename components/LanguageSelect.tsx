@@ -1,4 +1,4 @@
-import { getMessages, type Language } from '@/lib/i18n';
+import { gameCopy, type Language } from '@/lib/i18n';
 
 const languages: [Language, string, string][] = [
   ['en', 'EN', 'English'],
@@ -11,7 +11,7 @@ export default function LanguageSelect({ language, onLanguage }: {
   onLanguage: (language: Language) => void;
 }) {
   return (
-    <div className="lang-switch" role="group" aria-label={getMessages(language).language} dir="ltr">
+    <div className="lang-switch" role="group" aria-label={gameCopy[language].language} dir="ltr">
       {languages.map(([value, short, name]) => (
         <button key={value} type="button" lang={value} title={name} aria-label={name} aria-pressed={language === value} onClick={() => onLanguage(value)}>
           {short}

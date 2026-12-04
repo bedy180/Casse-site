@@ -58,7 +58,7 @@ export default function ExhibitSheet({ id, language, onOpen, onClose }: {
           <div><dt>{copy.category}</dt><dd>{item.tag}</dd></div>
           <div><dt>{copy.decade}</dt><dd>{hall.title}</dd></div>
         </dl>
-        {item.source && <a className="brandak-share-link museum-sheet-source" href={item.source} target="_blank" rel="noopener">{copy.source}<span aria-hidden="true">&gt;</span></a>}
+        {item.source && <a className="museum-sheet-source" href={item.source} target="_blank" rel="noopener">{copy.source}<span aria-hidden="true">&gt;</span></a>}
         {sameYear.length > 0 && <section className="museum-sheet-related">
           <h3>{copy.sameYear} · {item.year}</h3>
           <ul>{sameYear.map(chip)}</ul>

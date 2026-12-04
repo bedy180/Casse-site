@@ -5,9 +5,6 @@ import type { Language } from './i18n';
 // rooms 3 and 4 are "memories of the future", fictions labelled as such on the page,
 // as in the original Musée 2046 (https://musee-2046.vercel.app).
 
-export const MUSEUM_URL = 'https://musee-2046.vercel.app';
-export const museumUrl = (language: Language) => (language === 'en' ? `${MUSEUM_URL}/en` : MUSEUM_URL);
-
 export const categories = {
   astronomy: { en: 'Astronomy', fr: 'Astronomie', ar: 'علم الفلك' },
   physics: { en: 'Physics', fr: 'Physique', ar: 'الفيزياء' },
@@ -21,6 +18,11 @@ export const categories = {
   society: { en: 'Society', fr: 'Société', ar: 'المجتمع' },
 } as const;
 export type Category = keyof typeof categories;
+/** The neon colour of each category: the year's bricks, its relics and their chips in the game. */
+export const categoryColor: Record<Category, string> = {
+  astronomy: '#8b9dff', physics: '#b18cff', space: '#3ee6d3', biotech: '#5ef0a8', ai: '#f472d0',
+  medicine: '#ff7a8f', energy: '#ffd166', climate: '#4fc3f7', nature: '#a3e65d', society: '#ff9e6b',
+};
 
 export type Exhibit = {
   /** Stable across languages: the year and the position in its room. */
